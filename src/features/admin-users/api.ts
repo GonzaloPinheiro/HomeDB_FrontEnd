@@ -10,13 +10,17 @@ import { createdUserSchema, deleteUserResponseSchema, usersPageSchema } from './
 export const USERS_PAGE_SIZE = 20
 
 export type UsersFilters = {
-  search: string
+  // CLAUDE.md §7.10: busca a la vez en usuario y email (`splitSearchTerm`), así que no hay un nombre de
+  // campo del backend al que alinearse como en Registros/Auditoría — se llama `q` (y no `search`) porque
+  // `useUrlFilters` usa el nombre del campo tal cual como parámetro de la URL, y `?q=` ya está en enlaces
+  // compartidos.
+  q: string
   role: string | null
   from: string | null
   to: string | null
 }
 
-export const EMPTY_FILTERS: UsersFilters = { search: '', role: null, from: null, to: null }
+export const EMPTY_FILTERS: UsersFilters = { q: '', role: null, from: null, to: null }
 
 // La clave incluye TODOS los filtros y la página: cada combinación cachea por
 // separado, sin servir resultados cruzados entre búsquedas distintas
@@ -29,7 +33,7 @@ export function useUsers(filters: UsersFilters, page: number) {
   return useQuery({
     queryKey: usersKeys.list(filters, page),
     queryFn: async () => {
-      const { userName, email } = splitSearchTerm(filters.search)
+      const { userName, email } = splitSearchTerm(filters.q)
       const response = await api.get<ApiObjResponse<unknown>>('/admin/users', {
         params: {
           userName,

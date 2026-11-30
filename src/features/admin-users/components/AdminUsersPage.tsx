@@ -1,6 +1,5 @@
 import { CircleAlert, MoreVertical, Trash2, UserRoundPlus, UserRoundSearch, UserRoundX } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useMemo, useState } from 'react'
 
 import { RequireAdmin } from '@/app/guards'
 import { UserDetailModal } from '@/features/admin-permissions/components/UserDetailModal'
@@ -28,53 +27,22 @@ import {
   SelectValue,
 } from '@/shared/components/ui/select'
 import { Skeleton } from '@/shared/components/ui/skeleton'
-import { useDebounce } from '@/shared/hooks/useDebounce'
 import { formatShortDate } from '@/shared/lib/formatDate'
 
-import { useUsers, type UsersFilters } from '../api'
+import { useUsers } from '../api'
 import type { UserSummary } from '../types'
+import { useUsersFilters } from '../useUsersFilters'
 import { CreateUserModal } from './CreateUserModal'
 import { DeleteUserModal } from './DeleteUserModal'
 
 type ModalState = { type: 'create' } | { type: 'delete'; user: UserSummary } | { type: 'detail'; user: UserSummary } | null
 
 export function AdminUsersPage() {
-  // CLAUDE.md §7.10: filtros y página viven en los query params de la URL —
-  // una vista filtrada sobrevive a un refresco y se comparte por enlace
-  const [searchParams, setSearchParams] = useSearchParams()
-  const filters: UsersFilters = {
-    search: searchParams.get('q') ?? '',
-    role: searchParams.get('role'),
-    from: searchParams.get('from'),
-    to: searchParams.get('to'),
-  }
-  const page = Math.max(1, Number(searchParams.get('page') ?? '1') || 1)
-
-  const updateParams = (patch: Record<string, string | null>) => {
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current)
-        for (const [key, value] of Object.entries(patch)) {
-          if (value === null || value === '') next.delete(key)
-          else next.set(key, value)
-        }
-        return next
-      },
-      { replace: true },
-    )
-  }
-
-  // Buscador combinado con debounce (§11) que se vuelca a la URL
-  const [searchInput, setSearchInput] = useState(filters.search)
-  const debouncedSearch = useDebounce(searchInput)
-  const urlSearch = searchParams.get('q') ?? ''
-  useEffect(() => {
-    if (debouncedSearch === urlSearch) return
-    // Sincronización con la URL (sistema externo al componente); cambiar un
-    // filtro siempre resetea la página
-    updateParams({ q: debouncedSearch, page: null })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- updateParams es estable a efectos prácticos
-  }, [debouncedSearch, urlSearch])
+  // CLAUDE.md §7.10: filtros, página y el buscador con retardo viven en la URL vía `useUrlFilters` — la
+  // misma pieza que ya usan Registros y Auditoría, y que ya corrigió ahí una carrera real (un cambio
+  // programático de filtro podía perder lo que se estaba escribiendo); Usuarios no la disparaba porque no
+  // tenía ningún sitio que cambiara sus filtros por código, pero adopta la pieza buena igualmente.
+  const { filters, page, activeFilterCount, setFilter, setPage, clearFilters, textField } = useUsersFilters()
 
   const [sort, setSort] = useState<SortState | undefined>()
   const onSort = (key: string) => {
@@ -103,15 +71,6 @@ export function AdminUsersPage() {
   }, [query.data, sort])
 
   const [modal, setModal] = useState<ModalState>(null)
-
-  const activeFilterCount = [filters.search, filters.role, filters.from, filters.to].filter(
-    (value) => value !== null && value !== '',
-  ).length
-
-  const clearFilters = () => {
-    setSearchInput('')
-    setSearchParams({}, { replace: true })
-  }
 
   const columns: Array<Column<UserSummary>> = [
     {
@@ -219,7 +178,7 @@ export function AdminUsersPage() {
                 id="filter-from"
                 type="date"
                 value={filters.from ?? ''}
-                onChange={(event) => updateParams({ from: event.target.value, page: null })}
+                onChange={(event) => setFilter({ from: event.target.value || null })}
               />
               <Label htmlFor="filter-to" className="text-xs text-text-secondary">
                 Hasta
@@ -228,7 +187,7 @@ export function AdminUsersPage() {
                 id="filter-to"
                 type="date"
                 value={filters.to ?? ''}
-                onChange={(event) => updateParams({ to: event.target.value, page: null })}
+                onChange={(event) => setFilter({ to: event.target.value || null })}
               />
             </div>
           </>
@@ -236,15 +195,15 @@ export function AdminUsersPage() {
       >
         {/* §6.6: búsqueda combinada username/email (con "@" -> Email) + select de rol */}
         <Input
-          value={searchInput}
-          onChange={(event) => setSearchInput(event.target.value)}
+          value={textField.value}
+          onChange={(event) => textField.onChange(event.target.value)}
           placeholder="Buscar por usuario o email"
           className="h-9 w-full sm:w-64"
           aria-label="Buscar por usuario o email"
         />
         <Select
           value={filters.role ?? 'all'}
-          onValueChange={(value) => updateParams({ role: value === 'all' ? null : value, page: null })}
+          onValueChange={(value) => setFilter({ role: value === 'all' ? null : value })}
         >
           <SelectTrigger className="h-9 w-32">
             <SelectValue />
@@ -306,7 +265,7 @@ export function AdminUsersPage() {
             page={page}
             totalPages={query.data.totalPages}
             totalCount={query.data.totalCount}
-            onPageChange={(next) => updateParams({ page: String(next) })}
+            onPageChange={setPage}
           />
         </>
       )}

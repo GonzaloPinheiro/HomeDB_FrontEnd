@@ -22,8 +22,8 @@ describe('useUsers — cache por combinación de filtros/página', () => {
   it('la query key es distinta para cada combinación de filtros y página', () => {
     const base = usersKeys.list(EMPTY_FILTERS, 1)
     const combos: Array<[UsersFilters, number]> = [
-      [{ ...EMPTY_FILTERS, search: 'ana' }, 1],
-      [{ ...EMPTY_FILTERS, search: 'ana@x.com' }, 1],
+      [{ ...EMPTY_FILTERS, q: 'ana' }, 1],
+      [{ ...EMPTY_FILTERS, q: 'ana@x.com' }, 1],
       [{ ...EMPTY_FILTERS, role: 'Admin' }, 1],
       [{ ...EMPTY_FILTERS, from: '2026-01-01' }, 1],
       [{ ...EMPTY_FILTERS, to: '2026-02-01' }, 1],
@@ -46,7 +46,7 @@ describe('useUsers — cache por combinación de filtros/página', () => {
       ({ filters, page }: { filters: UsersFilters; page: number }) => useUsers(filters, page),
       { wrapper, initialProps: { filters: EMPTY_FILTERS, page: 1 } },
     )
-    rerender({ filters: { ...EMPTY_FILTERS, search: 'ana' }, page: 1 })
+    rerender({ filters: { ...EMPTY_FILTERS, q: 'ana' }, page: 1 })
 
     await waitFor(() => {
       expect(queryClient.getQueryCache().getAll()).toHaveLength(2)
