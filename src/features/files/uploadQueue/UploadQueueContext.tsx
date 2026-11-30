@@ -2,18 +2,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
-import { toApiError } from '@/shared/api/client'
-import { ApiErrorCodes } from '@/shared/api/errors'
 import type { DroppedItems } from '@/shared/lib/fileDrop'
 
 import { createFolderRequest, filesKeys, listSubfoldersRequest } from '../api'
-import {
-  ProcessingTimeoutError,
-  UploadSessionEndedError,
-  processingTimeoutMs,
-  waitForUploadCompletion,
-} from './completion'
-import { AsyncSemaphore, runWithConcurrency } from './concurrency'
+import { AsyncSemaphore } from './concurrency'
 import {
   MAX_FOLDER_SCAN_FILES,
   readDirectoryTrees,
@@ -25,23 +17,16 @@ import { summarizeEntries } from './entryList'
 import { FolderResolver } from './folderResolver'
 import { InvalidationBatcher } from './invalidationBatcher'
 import {
-  CHUNK_SIZE_BYTES,
   DIRECT_UPLOAD_MAX_BYTES,
   MAX_CONCURRENT_UPLOADS,
   MAX_PARALLEL_CHUNK_UPLOADS,
-  UploadOutcomeUnknownError,
-  aggregateProgress,
   completeUploadSession,
-  computeChunkPlan,
   getUploadStatus,
   initUploadSession,
-  loadedBytesTotal,
-  shouldUploadDirect,
   uploadChunkWithRetry,
   uploadSingleFile,
 } from './pipeline'
 import { RateLimitGate, withRateLimitRetry } from './rateLimit'
-import { SpeedTracker } from './speed'
 import {
   describeSkippedFiles,
   planTreeUpload,
@@ -49,6 +34,7 @@ import {
   unreadableMessage,
 } from './treeUpload'
 import type { ChunkStatus, UploadQueueEntry, UploadTarget } from './types'
+import { runUpload } from './uploadRun'
 
 // CLAUDE.md §7.4: el Context se parte en DOS, y esa partición es la decisión de
 // rendimiento: el estado cambia en cada tick de progreso de cualquier archivo, las
@@ -210,293 +196,47 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
     )
   }, [])
 
+  // CLAUDE.md §7.4/GLOSSARY.md: la "ejecución de subida" de UNA entrada vive en
+  // uploadRun.ts, un módulo aparte sin React — aquí solo se la conecta con sus
+  // dependencias reales (HTTP de pipeline.ts, el resolvedor de carpetas, el
+  // semáforo global, la pausa por rate limit) y con las refs que SON del Context
+  // (controllersRef para poder cancelar, processingBytesRef para el plazo de
+  // espera del ensamblado en background).
   const runPipeline = useCallback(
     async (entry: UploadQueueEntry) => {
       const controller = new AbortController()
       controllersRef.current.set(entry.id, controller)
-      const plan = computeChunkPlan(entry.file.size)
-      // Toda petición HTTP del pipeline pasa por aquí: respeta la pausa global y
-      // ante un 429 la activa y reintenta sin dar el archivo por fallido. Recibe
-      // el signal porque las peticiones de chunk usan el del pool (se aborta si
-      // otro chunk del mismo archivo falla), no solo el de cancelación del usuario.
-      const limited = <T,>(request: () => Promise<T>, signal: AbortSignal = controller.signal): Promise<T> =>
-        withRateLimitRetry(rateLimitGate, signal, request)
-
-      // Envía los chunks que el servidor aún no tiene (todos en una subida nueva).
-      const sendMissingChunks = async (sessionId: string, alreadyReceived: number[]) => {
-        patchEntry(entry.id, {
-          chunks: Array.from({ length: plan.totalChunks }, (_, i) =>
-            alreadyReceived.includes(i + 1) ? 'done' : 'pending',
-          ),
-        })
-
-        // Bytes ya enviados de cada chunk (tamaño completo si está confirmado).
-        // Con chunks en paralelo cada uno avanza por su cuenta, por eso el
-        // progreso se agrega desde este array y no desde un contador secuencial.
-        const received = new Set(alreadyReceived)
-        const loadedBytes: number[] = plan.chunkSizes.map((size, index) => (received.has(index + 1) ? size : 0))
-        const pendingChunks: number[] = []
-        for (let chunkNumber = 1; chunkNumber <= plan.totalChunks; chunkNumber++) {
-          if (!received.has(chunkNumber)) pendingChunks.push(chunkNumber)
-        }
-
-        // axios emite onUploadProgress muy a menudo (y ahora de varios chunks a la
-        // vez); cada patchEntry re-renderiza a todos los consumidores del Context
-        // (modal, bandeja) y relanza el planificador. El % ya viene redondeado, así
-        // que solo se parchea si cambia.
-        let lastProgress = -1
-        const speedTracker = new SpeedTracker()
-        const reportProgress = () => {
-          speedTracker.record(Date.now(), loadedBytesTotal(plan.chunkSizes, loadedBytes))
-          const progress = aggregateProgress(plan.chunkSizes, loadedBytes, entry.file.size)
-          if (progress === lastProgress) return
-          lastProgress = progress
-          patchEntry(entry.id, { progress })
-        }
-        reportProgress() // al reanudar, muestra de inicio lo que el servidor ya tiene
-
-        // La velocidad se refresca por reloj y no por evento de progreso: si la subida
-        // se atasca no llegan eventos y el valor se quedaría congelado (speed.ts la hace caer).
-        const speedTimer = setInterval(() => {
-          patchEntry(entry.id, {
-            uploadedBytes: loadedBytesTotal(plan.chunkSizes, loadedBytes),
-            speedBytesPerSec: speedTracker.bytesPerSecond(Date.now()),
-          })
-        }, 1000)
-
-        try {
-          // CLAUDE.md §7.4: los chunks pendientes se reparten entre hasta
-          // MAX_PARALLEL_CHUNK_UPLOADS workers (con el tope global de chunkSlots). Si
-          // uno falla del todo, se aborta el resto y se propaga ese primer error.
-          await runWithConcurrency(
-            pendingChunks,
-            { concurrency: MAX_PARALLEL_CHUNK_UPLOADS, semaphore: chunkSlots, signal: controller.signal },
-            async (chunkNumber, chunkSignal) => {
-              const index = chunkNumber - 1
-              const start = index * CHUNK_SIZE_BYTES
-              const blob = entry.file.slice(start, start + plan.chunkSizes[index])
-
-              setChunkStatus(entry.id, index, 'uploading')
-              try {
-                await limited(() => {
-                  // Si la petición se repite (tras una pausa por 429) arranca de cero.
-                  loadedBytes[index] = 0
-                  return uploadChunkWithRetry(sessionId, chunkNumber, blob, chunkSignal, (chunkLoadedBytes) => {
-                    loadedBytes[index] = chunkLoadedBytes
-                    reportProgress()
-                  })
-                }, chunkSignal)
-              } catch (error) {
-                // Con el signal ya abortado el chunk no ha fallado: lo abortó la
-                // cancelación del usuario o el fallo de OTRO chunk, y sigue pendiente.
-                loadedBytes[index] = 0
-                setChunkStatus(entry.id, index, chunkSignal.aborted ? 'pending' : 'error')
-                reportProgress()
-                throw error
-              }
-
-              loadedBytes[index] = plan.chunkSizes[index]
-              setChunkStatus(entry.id, index, 'done')
-              reportProgress()
-            },
-          )
-        } finally {
-          clearInterval(speedTimer)
-        }
-      }
-
-      // CLAUDE.md §7.4: subida directa — el archivo entero en UNA petición (sin sesión,
-      // sin chunks, sin `complete` ni sondeo de `status`). Cuenta como una petición en
-      // vuelo del tope global (`chunkSlots`), igual que un chunk, para que el total de
-      // peticiones simultáneas siga siendo MAX_PARALLEL_CHUNK_UPLOADS, sean directas o no.
-      const uploadDirect = async (destinationFolderId: number | null) => {
-        const totalBytes = entry.file.size
-        const releaseSlot = await chunkSlots.acquire(controller.signal)
-
-        let loadedBytes = 0
-        let lastProgress = -1
-        const speedTracker = new SpeedTracker()
-        const reportProgress = () => {
-          speedTracker.record(Date.now(), loadedBytes)
-          const progress = aggregateProgress([totalBytes], [loadedBytes], totalBytes)
-          if (progress === lastProgress) return
-          lastProgress = progress
-          patchEntry(entry.id, { progress })
-        }
-        const speedTimer = setInterval(() => {
-          patchEntry(entry.id, { uploadedBytes: loadedBytes, speedBytesPerSec: speedTracker.bytesPerSecond(Date.now()) })
-        }, 1000)
-
-        try {
-          await limited(() => {
-            // Si la petición se repite (tras una pausa por 429) arranca de cero.
-            loadedBytes = 0
-            return uploadSingleFile(entry.file, destinationFolderId, controller.signal, (sentBytes) => {
-              // `sentBytes` incluye el sobre multipart: se acota al tamaño del archivo.
-              loadedBytes = Math.min(sentBytes, totalBytes)
-              reportProgress()
-            })
-          })
-        } finally {
-          clearInterval(speedTimer)
-          releaseSlot()
-        }
-      }
-
-      // Carpeta en la que va el archivo. Es `entry.folderId` salvo en la subida de una
-      // carpeta (§7.4): ahí hay que crear (o reutilizar) las carpetas de `subPath` y
-      // se hace aquí, dentro del hueco de subida del propio archivo, para que un
-      // fallo al crearlas sea un error de ESTA fila con su "Reintentar" y se pueda
-      // cancelar como cualquier otro paso.
-      const resolveDestination = async (): Promise<number | null> => {
-        if (!entry.subPath || entry.subPath.length === 0) return entry.folderId
-        if (entry.resolvedFolderId !== undefined) return entry.resolvedFolderId
-        const resolved = await folderResolver.resolve(entry.folderId, entry.subPath, controller.signal)
-        patchEntry(entry.id, { resolvedFolderId: resolved })
-        return resolved
-      }
-
       try {
-        const destinationFolderId = await resolveDestination()
-
-        // Archivo pequeño sin sesión previa: subida directa. Con sesión (reintento de uno
-        // que ya empezó por chunks) se conserva el camino de abajo, que sabe reanudarla.
-        if (
-          entry.sessionId === undefined &&
-          entry.file.size <= directCeilingBytesRef.current &&
-          shouldUploadDirect(entry.file.size)
-        ) {
-          try {
-            await uploadDirect(destinationFolderId)
-            patchEntry(entry.id, {
-              status: 'done',
-              progress: 100,
-              uploadedBytes: entry.file.size,
-              speedBytesPerSec: null,
-            })
-            invalidationBatcher.markChanged(destinationFolderId, { storageUsage: true })
-            return
-          } catch (error) {
-            // 413/FileTooLarge: o el límite de la subida directa del servidor es menor que
-            // nuestro umbral, o el archivo supera el máximo del usuario. El servidor rechaza
-            // ANTES de guardar nada, así que es seguro probar con el camino por chunks: si era
-            // el máximo del usuario, `init` lo rechaza con el mismo código y la fila queda en
-            // error como siempre. Cualquier otro fallo (o una cancelación) sigue su curso.
-            if (controller.signal.aborted || toApiError(error).errorCode !== ApiErrorCodes.FileTooLarge) throw error
-            directCeilingBytesRef.current = Math.min(directCeilingBytesRef.current, entry.file.size - 1)
-            patchEntry(entry.id, { progress: 0, uploadedBytes: 0, speedBytesPerSec: null })
-          }
-        }
-
-        // Reintento (§7.4): si la entrada ya tenía sesión, el servidor dice en qué
-        // punto quedó (faltan chunks / ya ensamblando / ya terminada) en vez de
-        // repetir nada a ciegas. `const` para que las closures conserven el tipo `string`.
-        const existingSessionId = entry.sessionId
-        const resumedStatus = existingSessionId
-          ? await limited(() => getUploadStatus(existingSessionId, controller.signal))
-          : null
-
-        if (resumedStatus?.status === 'cancelled') throw new UploadSessionEndedError(resumedStatus.errorCode)
-
-        const sessionId: string =
-          existingSessionId ??
-          (await limited(() =>
-            initUploadSession(
-              {
-                fileName: entry.file.name,
-                totalSizeBytes: entry.file.size,
-                totalChunks: plan.totalChunks,
-                folderId: destinationFolderId,
-              },
-              controller.signal,
-            ),
-          ))
-        if (!existingSessionId) patchEntry(entry.id, { sessionId, totalChunks: plan.totalChunks })
-
-        // La sesión puede estar ya en 'processing' (se reintenta tras perder la
-        // respuesta de `complete`, o tras un fallo de red mientras se esperaba) o
-        // incluso 'completed': entonces no queda nada que subir ni que encolar.
-        if (resumedStatus?.status !== 'processing' && resumedStatus?.status !== 'completed') {
-          await sendMissingChunks(sessionId, resumedStatus?.receivedChunks ?? [])
-          // Solo ENCOLA el ensamblado y responde 202 (pipeline.ts) — ya no hay que
-          // esperarlo con la petición abierta.
-          await limited(() => completeUploadSession(sessionId, controller.signal))
-        }
-
-        if (resumedStatus?.status !== 'completed') {
-          // Todo está en el servidor: la entrada deja de ocupar hueco de subida
-          // (el planificador arranca la siguiente) y pasa a esperar el resultado.
-          const backlogBytes = [...processingBytesRef.current.values()].reduce((sum, bytes) => sum + bytes, 0)
-          processingBytesRef.current.set(entry.id, entry.file.size)
-          patchEntry(entry.id, {
-            status: 'processing',
-            progress: 100,
-            uploadedBytes: entry.file.size,
-            speedBytesPerSec: null,
-            totalChunks: plan.totalChunks,
-            chunks: Array<UploadQueueEntry['chunks'][number]>(plan.totalChunks).fill('done'),
-          })
-
-          await waitForUploadCompletion({
-            fetchStatus: () => limited(() => getUploadStatus(sessionId, controller.signal)),
-            signal: controller.signal,
-            timeoutMs: processingTimeoutMs(entry.file.size, backlogBytes),
-            waitingEntries: () => processingBytesRef.current.size,
-          })
-        }
-
-        patchEntry(entry.id, { status: 'done', progress: 100, uploadedBytes: entry.file.size, speedBytesPerSec: null })
-        invalidationBatcher.markChanged(destinationFolderId, { storageUsage: true })
-      } catch (error) {
-        if (controller.signal.aborted) {
-          patchEntry(entry.id, { status: 'cancelled', speedBytesPerSec: null })
-        } else if (error instanceof ProcessingTimeoutError || error instanceof UploadOutcomeUnknownError) {
-          // Sin código de la API y sin ser un fallo de red: no se reintenta solo
-          // (types.ts). Con un ProcessingTimeoutError la sesión se conserva y "Reintentar"
-          // vuelve a mirar su estado; con un UploadOutcomeUnknownError (subida directa cuyo
-          // cuerpo llegó entero pero sin respuesta) reintentar a ciegas duplicaría el archivo.
-          patchEntry(entry.id, {
-            status: 'error',
-            speedBytesPerSec: null,
-            error: error.message,
-            errorCode: undefined,
-          })
-        } else {
-          // Los fragmentos en vuelo ya se resolvieron en su tarea (error / pendiente),
-          // así que ninguno se queda "subiendo" (pulsando) para siempre en la tira de §6.4.
-          const apiError = toApiError(error)
-          // errorCode null = nunca llegó una respuesta real del backend (red
-          // caída, stall, timeout) — es justo el caso que reintenta solo el
-          // efecto de 'online' de abajo. Un código concreto (FileTooLarge,
-          // StorageLimitExceeded...) es un rechazo real del servidor: seguirá
-          // fallando igual aunque vuelva la conexión, así que no se reintenta
-          // solo, se deja para que el usuario decida.
-          // Sesión muerta en el servidor (cancelada —p. ej. porque falló el
-          // ensamblado en background—, o inexistente): reanudarla con GET /status
-          // nunca funcionaría, así que se descarta el sessionId y el próximo
-          // reintento empieza una subida nueva en vez de fallar siempre igual.
-          const isDeadSession =
-            error instanceof UploadSessionEndedError ||
-            apiError.errorCode === ApiErrorCodes.UploadSessionNotActive ||
-            apiError.errorCode === ApiErrorCodes.UploadSessionNotFound
-          // Subida de carpeta cuyo destino ya no existe (el usuario lo borró mientras
-          // tanto): ni el id guardado en la fila ni lo que recuerda el resolvedor
-          // valen ya, y "Reintentar" tiene que volver a resolver la ruta desde cero
-          // en vez de fallar siempre con el mismo id.
-          const isStaleDestination =
-            entry.subPath !== undefined && apiError.errorCode === ApiErrorCodes.FolderNotFound
-          if (isStaleDestination) folderResolver.clear()
-          patchEntry(entry.id, {
-            status: 'error',
-            speedBytesPerSec: null,
-            error: apiError.message,
-            errorCode: apiError.errorCode,
-            ...(isDeadSession
-              ? { sessionId: undefined, totalChunks: 0, chunks: [], progress: 0, uploadedBytes: 0 }
-              : {}),
-            ...(isStaleDestination ? { resolvedFolderId: undefined } : {}),
-          })
-        }
+        await runUpload(
+          entry,
+          {
+            initUploadSession,
+            uploadChunkWithRetry,
+            completeUploadSession,
+            getUploadStatus,
+            uploadSingleFile,
+            // Toda petición HTTP del pipeline pasa por aquí: respeta la pausa global y
+            // ante un 429 la activa y reintenta sin dar el archivo por fallido.
+            limited: (request, signal) => withRateLimitRetry(rateLimitGate, signal, request),
+            resolveFolder: (parentId, subPath, signal) => folderResolver.resolve(parentId, subPath, signal),
+            onStaleDestination: () => folderResolver.clear(),
+            chunkSlots,
+            directCeilingBytes: directCeilingBytesRef,
+            onEnterProcessing: () => {
+              const backlogBytes = [...processingBytesRef.current.values()].reduce((sum, bytes) => sum + bytes, 0)
+              processingBytesRef.current.set(entry.id, entry.file.size)
+              return backlogBytes
+            },
+            getWaitingEntries: () => processingBytesRef.current.size,
+          },
+          {
+            onUpdate: (patch) => patchEntry(entry.id, patch),
+            onChunkStatus: (index, status) => setChunkStatus(entry.id, index, status),
+            onUploaded: (destinationFolderId) =>
+              invalidationBatcher.markChanged(destinationFolderId, { storageUsage: true }),
+          },
+          controller.signal,
+        )
       } finally {
         processingBytesRef.current.delete(entry.id)
         controllersRef.current.delete(entry.id)
