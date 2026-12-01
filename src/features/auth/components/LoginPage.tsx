@@ -3,22 +3,19 @@ import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 
 import { PageSkeleton } from '@/shared/components/PageSkeleton'
-import { env } from '@/shared/env'
 import { useAuth } from '@/shared/hooks/useAuth'
 
 import { LoginForm } from './LoginForm'
 import { LoginShowcase } from './LoginShowcase'
 import { LINK_BUTTON_CLASS, notAvailableYet } from './loginShared'
 import { RecoverPasswordForm } from './RecoverPasswordForm'
-
-// Host del servidor al que apunta el front (el que muestra la píldora de la esquina)
-const SERVER_HOST = new URL(env.VITE_API_URL).host
+import { SocialLinks } from './SocialLinks'
 
 type View = 'login' | 'recover'
 
 // CLAUDE.md §6.17: el lado derecho tiene dos vistas que se sustituyen en el mismo hueco
 // —identificarse y recuperar la contraseña— sin tocar el panel de la izquierda ni el
-// marco (servidor, degradado, pie). Los formularios viven en LoginForm y
+// marco (enlaces del autor, degradado, pie). Los formularios viven en LoginForm y
 // RecoverPasswordForm; aquí solo está el marco y qué vista toca.
 export default function LoginPage() {
   const { isAuthenticated, isLoading } = useAuth()
@@ -39,11 +36,7 @@ export default function LoginPage() {
           aria-hidden
         />
 
-        {/* Estado del servidor: el punto es decorativo por ahora (no hay comprobación de salud real) */}
-        <div className="relative flex items-center gap-[9px] self-end rounded-full border border-border bg-card px-3 py-[7px] text-xs text-text-secondary">
-          <span className="h-[7px] w-[7px] rounded-full bg-positive-text" aria-hidden />
-          <span className="font-mono">{SERVER_HOST}</span>
-        </div>
+        <SocialLinks />
 
         {/* §6.1: transición corta (fade + deslizamiento sutil, sin rebote). `reducedMotion="user"`
             quita el deslizamiento a quien lo pide en su sistema. `mode="wait"`: la vista que
