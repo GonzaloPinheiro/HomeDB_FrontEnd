@@ -9,11 +9,14 @@ import type { ApiObjResponse } from '@/shared/types/api'
 
 import {
   fetchTorrentPage,
+  TORRENTS_POLL_MS,
   TORRENTS_PAGE_SIZE,
   torrentKeys,
   useAddMagnet,
   useCancelTorrent,
   useDeleteTorrent,
+  useTorrentFiles,
+  useTorrents,
 } from './api'
 
 afterEach(() => {
@@ -140,5 +143,59 @@ describe('useCancelTorrent / useDeleteTorrent', () => {
     })
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: torrentKeys.list() })
+  })
+})
+
+describe('useTorrents', () => {
+  const page = (...phases: number[]) => ({
+    data: envelope({
+      items: phases.map((phase, index) => ({ ...WIRE, id: index + 1, phase })),
+      totalCount: phases.length,
+      page: 1,
+      pageSize: 200,
+      totalPages: 1,
+    }),
+  })
+
+  it('entrega los torrents ya con el modelo de pantalla (estado, categoría y huecos a null)', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(page(1, 4))
+    const { wrapper } = createWrapper()
+
+    const { result } = renderHook(() => useTorrents(), { wrapper })
+
+    await waitFor(() => expect(result.current.data).toHaveLength(2))
+    expect(result.current.data?.[0]).toMatchObject({ id: 1, status: 'queued', category: 'media', sizeBytes: null })
+    expect(result.current.data?.[1].status).toBe('error')
+  })
+
+  it('sondea cada TORRENTS_POLL_MS solo mientras algún torrent está en cola o descargando', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(page(1))
+    const { queryClient, wrapper } = createWrapper()
+    renderHook(() => useTorrents(), { wrapper })
+    await waitFor(() => expect(queryClient.getQueryData(torrentKeys.list())).toBeDefined())
+
+    // El intervalo es una opción del observador (el hook montado), no de la query
+    const interval = queryClient.getQueryCache().find({ queryKey: torrentKeys.list() })?.observers[0]?.options
+      .refetchInterval
+    expect(typeof interval).toBe('function')
+    const poll = interval as (query: { state: { data: unknown } }) => number | false
+    const stateWith = (...statuses: string[]) => ({ state: { data: statuses.map((status) => ({ status })) } })
+
+    expect(poll(stateWith('queued', 'downloaded'))).toBe(TORRENTS_POLL_MS)
+    expect(poll(stateWith('downloading'))).toBe(TORRENTS_POLL_MS)
+    expect(poll(stateWith('downloaded', 'error', 'cancelled'))).toBe(false)
+    expect(poll({ state: { data: undefined } })).toBe(false)
+  })
+})
+
+describe('useTorrentFiles', () => {
+  it('no hace ninguna petición ni usa el mock: el backend no expone ficheros (§5.4)', async () => {
+    const get = vi.spyOn(api, 'get')
+    const { wrapper } = createWrapper()
+
+    const { result } = renderHook(() => useTorrentFiles(3), { wrapper })
+
+    await waitFor(() => expect(result.current.data).toEqual([]))
+    expect(get).not.toHaveBeenCalled()
   })
 })

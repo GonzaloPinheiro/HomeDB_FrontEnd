@@ -3,11 +3,14 @@ import type { TorrentStatus } from './types'
 // CLAUDE.md §6.19: qué acciones ofrece un torrent según su estado — el reparto
 // del diseño aprobado ("acciones por estado"). Es lógica de presentación sin
 // React: los iconos viven en `components/actionIcons.ts`.
-// PENDIENTE (CLAUDE.md §6.19): ninguna acción hace nada todavía (maqueta). Cuando
-// exista el backend, esta matriz seguirá siendo la fuente de qué botones se pintan
-// (o se sustituirá por las acciones permitidas que devuelva la API, si las expone).
+// Solo `cancel` y `remove` están conectadas al backend (`IMPLEMENTED_ACTIONS`, §5.4): el
+// resto sigue siendo maqueta y muestra «Todavía no disponible».
+// PENDIENTE (CLAUDE.md §6.19): a medida que el backend ofrezca más acciones (pausar, reanudar,
+// prioridad…), añadirlas a `IMPLEMENTED_ACTIONS`. Esta matriz seguirá siendo la fuente de qué
+// botones se pintan (o se sustituirá por las acciones permitidas que devuelva la API, si las expone).
 
 export type TorrentActionId =
+  | 'cancel'
   | 'pause'
   | 'resume'
   | 'startNow'
@@ -41,6 +44,11 @@ export type TorrentAction = {
 }
 
 const ACTIONS: Record<TorrentActionId, TorrentAction> = {
+  cancel: {
+    id: 'cancel',
+    label: 'Cancelar descarga',
+    description: 'Detiene la descarga; el torrent queda cancelado',
+  },
   pause: { id: 'pause', label: 'Pausar' },
   resume: { id: 'resume', label: 'Reanudar' },
   startNow: { id: 'startNow', label: 'Iniciar ya' },
@@ -67,10 +75,11 @@ const ACTIONS: Record<TorrentActionId, TorrentAction> = {
     label: 'Borrar contenido',
     description: 'Conserva el torrent para volver a bajarlo',
   },
+  // POST/DELETE reales (§5.4): borra solo el REGISTRO, nunca los ficheros descargados
   remove: {
     id: 'remove',
     label: 'Eliminar',
-    description: 'Opcional: borrar también los ficheros',
+    description: 'Quita el torrent; no borra los ficheros descargados',
   },
   removeFromLibrary: { id: 'removeFromLibrary', label: 'Eliminar de la biblioteca' },
 }
@@ -84,15 +93,28 @@ type StatusActionIds = {
   destructive: TorrentActionId[]
 }
 
+// CLAUDE.md §5.4: el backend solo deja CANCELAR lo que está en cola o descargando y solo BORRAR
+// lo que no (si no, 409/`TorrentInvalidPhase`), así que `cancel` va únicamente en esos dos
+// estados y `remove` en ninguno de ellos (`actions.test.ts` lo fija para los estados reales).
 const BY_STATUS: Record<TorrentStatus, StatusActionIds> = {
   downloading: {
-    primary: 'pause',
-    secondary: ['forceStart', 'priority', 'selectFiles', 'limit'],
-    destructive: ['deleteContent', 'remove'],
+    primary: 'cancel',
+    secondary: ['pause', 'forceStart', 'priority', 'selectFiles', 'limit'],
+    destructive: ['deleteContent'],
   },
   queued: {
-    primary: 'startNow',
-    secondary: ['moveUp', 'moveDown', 'pause'],
+    primary: 'cancel',
+    secondary: ['startNow', 'moveUp', 'moveDown', 'pause'],
+    destructive: [],
+  },
+  downloaded: {
+    primary: 'openFolder',
+    secondary: ['verify'],
+    destructive: ['deleteContent', 'remove'],
+  },
+  cancelled: {
+    primary: 'retry',
+    secondary: [],
     destructive: ['remove'],
   },
   paused: {
@@ -124,6 +146,9 @@ const BY_STATUS: Record<TorrentStatus, StatusActionIds> = {
 
 // Disponibles en cualquier estado, tras las secundarias propias del estado.
 const ALWAYS: TorrentActionId[] = ['changeCategory', 'copyMagnet', 'viewSheet']
+
+/** Acciones conectadas al backend. Las demás de la matriz son maqueta (§6.19). */
+export const IMPLEMENTED_ACTIONS: ReadonlySet<TorrentActionId> = new Set<TorrentActionId>(['cancel', 'remove'])
 
 export type TorrentActionSet = {
   primary: TorrentAction

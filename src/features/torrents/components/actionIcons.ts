@@ -19,6 +19,7 @@ import {
   Sprout,
   Tag,
   Trash2,
+  X,
   Zap,
   type LucideIcon,
 } from 'lucide-react'
@@ -27,6 +28,7 @@ import type { TorrentActionId } from '../actions'
 
 // Icono de cada acción (la matriz `actions.ts` no conoce React, §6.19).
 export const ACTION_ICONS: Record<TorrentActionId, LucideIcon> = {
+  cancel: X,
   pause: Pause,
   resume: Play,
   startNow: Play,

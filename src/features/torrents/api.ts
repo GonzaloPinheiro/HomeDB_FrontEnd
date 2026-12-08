@@ -4,20 +4,21 @@ import { toast } from 'sonner'
 import { api, toApiError, unwrap } from '@/shared/api/client'
 import type { ApiObjResponse } from '@/shared/types/api'
 
-import { listTorrentFiles, listTorrents } from './mock/mockApi'
+import { toTorrent } from './mapping'
+import { hasActiveTorrents } from './presentation'
 import { torrentDtoSchema, torrentPageSchema, type TorrentDto, type TorrentPage } from './schemas'
+import type { TorrentFile } from './types'
 
 // CLAUDE.md §6.19, §7.1: único punto de acceso a datos de Torrents — los
 // componentes solo conocen estos hooks.
 //
-// Estado de la integración (diciembre 2026): el backend ya tiene añadir magnet,
-// listar, cancelar y borrar (§5.4); las llamadas reales viven abajo
-// (`fetchTorrentPage` y las tres mutations). Lo demás sigue siendo maqueta:
-// PENDIENTE (CLAUDE.md §6.19): `useTorrents` y `useTorrentFiles` todavía leen de
-// `./mock/mockApi` — la Fase 2 de la integración pasa la lista a `fetchTorrentPage`
-// (con el modelo de pantalla ya adaptado) y los ficheros seguirán en mock hasta que
-// el backend los exponga. Cuando no quede nada de mock, borrar `mock/` y el
-// `<MockBadge />` de `TorrentsHeader`.
+// Estado de la integración (diciembre 2026): el backend tiene añadir magnet, listar,
+// cancelar y borrar (§5.4) y esos cuatro caminos son reales. `useTorrents` convierte el
+// DTO del backend al modelo de pantalla (`mapping.ts`), que deja a `null` lo que el
+// backend aún no da (progreso, tamaño, ficheros…).
+// PENDIENTE (CLAUDE.md §6.19): `useTorrentFiles` no tiene endpoint (§5.4) y devuelve
+// siempre una lista vacía; cuando exista, sustituir su `queryFn`, añadir sus schemas y
+// borrar `mock/` y el `<MockBadge />` de `TorrentsHeader`.
 
 export const torrentKeys = {
   all: ['torrents'] as const,
@@ -113,16 +114,27 @@ export function useDeleteTorrent() {
   })
 }
 
+/**
+ * Lista de torrents como los pinta la pantalla. Mientras alguno esté en cola o descargando
+ * se vuelve a pedir cada `TORRENTS_POLL_MS` (§7.9) para ver el cambio de fase; sin torrents
+ * en curso no se sondea (el refresco al volver a la ventana sigue activo).
+ */
 export function useTorrents() {
   return useQuery({
     queryKey: torrentKeys.list(),
-    queryFn: listTorrents,
+    queryFn: async () => (await fetchTorrentPage()).items.map(toTorrent),
+    refetchInterval: (query) => (hasActiveTorrents(query.state.data) ? TORRENTS_POLL_MS : false),
   })
 }
 
+/**
+ * PENDIENTE (CLAUDE.md §5.4): el backend no expone los ficheros de un torrent, así que no hay
+ * nada que pedir: lista vacía y el panel dice «Sin ficheros todavía». No se usa el mock: sus ids
+ * (1-7) coincidirían con los de torrents reales y enseñarían ficheros de otro torrent.
+ */
 export function useTorrentFiles(torrentId: number) {
   return useQuery({
     queryKey: torrentKeys.files(torrentId),
-    queryFn: () => listTorrentFiles(torrentId),
+    queryFn: async (): Promise<TorrentFile[]> => [],
   })
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isActivePhase, torrentDtoSchema, torrentPageSchema, type TorrentPhase } from './schemas'
+import { torrentDtoSchema, torrentPageSchema } from './schemas'
 
 // Forma real de `TorrentResponseDto` (CLAUDE.md §5.4): camelCase y enums como número
 const WIRE = {
@@ -68,12 +68,5 @@ describe('torrentPageSchema', () => {
     expect(torrentPageSchema.parse({ items: [], totalCount: 0, page: 1, pageSize: 200, totalPages: 0 }).items).toEqual(
       [],
     )
-  })
-})
-
-describe('isActivePhase', () => {
-  it('solo la cola y la descarga están en curso (es lo único que se puede cancelar)', () => {
-    const phases: TorrentPhase[] = ['queued', 'downloading', 'downloaded', 'failed', 'cancelled']
-    expect(phases.filter(isActivePhase)).toEqual(['queued', 'downloading'])
   })
 })

@@ -1,17 +1,24 @@
-// CLAUDE.md §6.19: modelo de dominio de Torrents. El backend solo tiene hoy el
-// flag de módulo (`torrentsEnabled`, §5.3): NO existe ningún endpoint de torrents
-// todavía, así que este contrato es el que ASUME la maqueta, no uno verificado.
-// PENDIENTE (CLAUDE.md §6.19): cuando exista el backend, releer su código real y
-// ajustar estos tipos; añadir entonces `schemas.ts` (Zod) con la forma de wire real
-// — incluidos los enums, que el backend serializa como número (usar `wireEnum`,
-// §5.4) — y derivar de ahí los tipos, como hacen el resto de features.
+// CLAUDE.md §6.19: modelo de PANTALLA de Torrents — lo que pintan los componentes. NO es el
+// contrato del backend (ese es `schemas.ts`, §5.4): mezcla lo que el backend ya da (nombre,
+// fase, fecha, motivo del fallo) con lo que aún es maqueta (progreso, tamaño, ficheros, ratio,
+// cola, pausa, importación…). `mapping.ts` convierte uno en otro y deja a `null` todo lo que
+// el backend todavía no expone, para no inventar datos.
+// PENDIENTE (CLAUDE.md §6.19): a medida que el backend exponga cada dato, rellenarlo en
+// `mapping.ts` desde `schemas.ts` (que gana los campos nuevos) y quitar el `null`.
 
-export const TORRENT_CATEGORIES = ['movies', 'series', 'music', 'books', 'software'] as const
+// `media` es la ÚNICA categoría real hoy: el backend solo tiene `TorrentType.Media` (§5.4). Las
+// demás son maqueta (nada las produce todavía) y se conservan para cuando el backend las distinga.
+export const TORRENT_CATEGORIES = ['media', 'movies', 'series', 'music', 'books', 'software'] as const
 export type TorrentCategory = (typeof TORRENT_CATEGORIES)[number]
 
+// Estados con origen real (`TorrentPhase` del backend, §5.4): `queued`, `downloading`, `downloaded`,
+// `error` (fase Failed) y `cancelled`. El resto (`paused`, `seeding`, `completed`, `contentDeleted`)
+// son maqueta: el backend no tiene pausa, siembra ni borrado de contenido, y nada los produce.
 export const TORRENT_STATUSES = [
   'downloading',
   'queued',
+  'downloaded',
+  'cancelled',
   'paused',
   'seeding',
   'completed',
@@ -37,9 +44,11 @@ export type Torrent = {
   name: string
   category: TorrentCategory
   status: TorrentStatus
-  sizeBytes: number
-  fileCount: number
-  /** 0-100. `null` = sin dato (en cola, contenido borrado). */
+  /** `null` = el backend aún no lo expone (§5.4): hoy siempre `null` en un torrent real. */
+  sizeBytes: number | null
+  /** `null` = el backend aún no lo expone (§5.4). */
+  fileCount: number | null
+  /** 0-100. `null` = sin dato (en cola, contenido borrado o backend sin progreso, §5.4). */
   progressPercent: number | null
   downloadBytesPerSec: number | null
   etaSeconds: number | null

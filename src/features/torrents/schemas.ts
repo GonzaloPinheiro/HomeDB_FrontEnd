@@ -64,12 +64,3 @@ export const torrentPageSchema = z.object({
   totalPages: z.number(),
 })
 export type TorrentPage = z.infer<typeof torrentPageSchema>
-
-/**
- * Fases en las que el torrent aún "se mueve" en el servidor: ahí sondea la lista
- * (§7.9) para ver el cambio de fase, y solo ahí se puede cancelar (no borrar,
- * 409/1033). El resto son estados finales (hasta que el usuario lo reintente).
- */
-export function isActivePhase(phase: TorrentPhase): boolean {
-  return phase === 'queued' || phase === 'downloading'
-}

@@ -80,7 +80,7 @@ export function TorrentFilesPanel({ torrent, onClose, moveFocusOnOpen }: Torrent
         <div className="flex items-start justify-between gap-3 p-4 pb-3 max-lg:pt-1">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              Ficheros{torrent.fileCount > 0 && ` · ${torrent.fileCount}`}
+              Ficheros{torrent.fileCount !== null && torrent.fileCount > 0 && ` · ${torrent.fileCount}`}
             </p>
             <h2
               ref={headingRef}
@@ -134,7 +134,7 @@ export function TorrentFilesPanel({ torrent, onClose, moveFocusOnOpen }: Torrent
             <EmptyState
               icon={FileQuestion}
               title="Sin ficheros todavía"
-              description="Aún no se conoce el contenido de este torrent."
+              description="El servidor todavía no informa de los ficheros de un torrent."
               className="py-8"
             />
           ) : (

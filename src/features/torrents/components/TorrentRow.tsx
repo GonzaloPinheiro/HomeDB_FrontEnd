@@ -51,7 +51,8 @@ function TorrentIdentity({ torrent, layout, selected, onSelect }: TorrentRowProp
         <span className="shrink-0 rounded-md border border-border-light bg-surface px-2 py-0.5 text-[11px] font-medium text-text-secondary">
           {CATEGORY_LABELS[torrent.category]}
         </span>
-        <span className="shrink-0">{formatBytes(torrent.sizeBytes)}</span>
+        {/* CLAUDE.md §5.4: el backend aún no da el tamaño; sin dato no se pinta nada (ni «0 B») */}
+        {torrent.sizeBytes !== null && <span className="shrink-0">{formatBytes(torrent.sizeBytes)}</span>}
         {torrent.pendingImport && (
           <span className={cn('min-w-0', !compact && 'truncate')}>
             · Se importará a {CATEGORY_LABELS[torrent.category]} al terminar
