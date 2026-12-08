@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest'
+
+import { MAGNET_MAX_LENGTH, magnetFormSchema, torrentDtoSchema, torrentPageSchema } from './schemas'
+
+// Forma real de `TorrentResponseDto` (CLAUDE.md §5.4): camelCase y enums como número
+const WIRE = {
+  id: 7,
+  infoHash: '0123456789abcdef0123456789abcdef01234567',
+  name: 'Ejemplo',
+  type: 1,
+  phase: 2,
+  destinationLocationKey: 'media',
+  errorMessage: null,
+  ownerId: 3,
+  createdAt: '2026-12-08T10:00:00Z',
+  updatedAt: '2026-12-08T10:05:00Z',
+}
+
+describe('torrentDtoSchema', () => {
+  it('normaliza los enums numéricos del backend a literales', () => {
+    expect(torrentDtoSchema.parse(WIRE)).toMatchObject({ type: 'media', phase: 'downloading' })
+  })
+
+  it.each([
+    [1, 'queued'],
+    [2, 'downloading'],
+    [3, 'downloaded'],
+    [4, 'failed'],
+    [5, 'cancelled'],
+  ] as const)('fase %i es %s', (wire, expected) => {
+    expect(torrentDtoSchema.parse({ ...WIRE, phase: wire }).phase).toBe(expected)
+  })
+
+  it('tolera el nombre del enum como string por si el backend añade el converter', () => {
+    expect(torrentDtoSchema.parse({ ...WIRE, phase: 'Failed', type: 'Media' })).toMatchObject({
+      phase: 'failed',
+      type: 'media',
+    })
+  })
+
+  it('una fase que el front no conoce falla el parseo en vez de pintarse con un estado inventado', () => {
+    expect(() => torrentDtoSchema.parse({ ...WIRE, phase: 6 })).toThrow()
+    expect(() => torrentDtoSchema.parse({ ...WIRE, type: 2 })).toThrow()
+  })
+
+  it('errorMessage acepta texto (fase failed) o null', () => {
+    expect(torrentDtoSchema.parse({ ...WIRE, phase: 4, errorMessage: 'No space left' }).errorMessage).toBe(
+      'No space left',
+    )
+    expect(torrentDtoSchema.parse(WIRE).errorMessage).toBeNull()
+  })
+
+  it('rechaza una respuesta sin los campos del contrato', () => {
+    const withoutHash: Partial<typeof WIRE> = { ...WIRE }
+    delete withoutHash.infoHash
+    expect(() => torrentDtoSchema.parse(withoutHash)).toThrow()
+  })
+})
+
+describe('torrentPageSchema', () => {
+  it('valida la página con paginación y la lista de torrents', () => {
+    const page = torrentPageSchema.parse({ items: [WIRE], totalCount: 1, page: 1, pageSize: 200, totalPages: 1 })
+    expect(page.items).toHaveLength(1)
+    expect(page.items[0].phase).toBe('downloading')
+  })
+
+  it('una página vacía es válida', () => {
+    expect(torrentPageSchema.parse({ items: [], totalCount: 0, page: 1, pageSize: 200, totalPages: 0 }).items).toEqual(
+      [],
+    )
+  })
+})
+
+describe('magnetFormSchema', () => {
+  const MAGNET = 'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Ejemplo'
+
+  it('acepta un magnet y le quita los espacios de los extremos', () => {
+    expect(magnetFormSchema.parse({ magnet: `  ${MAGNET}\n` }).magnet).toBe(MAGNET)
+  })
+
+  it('el prefijo no distingue mayúsculas (igual que el backend)', () => {
+    expect(magnetFormSchema.safeParse({ magnet: 'MAGNET:?xt=urn:btih:abc' }).success).toBe(true)
+  })
+
+  it('vacío o solo espacios: pide pegar un enlace', () => {
+    const result = magnetFormSchema.safeParse({ magnet: '   ' })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0].message).toBe('Pega un enlace magnet')
+  })
+
+  it('algo que no es un magnet se rechaza con un mensaje claro, sin llegar al backend', () => {
+    const result = magnetFormSchema.safeParse({ magnet: 'https://ejemplo.com/archivo.torrent' })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0].message).toBe('Debe empezar por "magnet:?"')
+  })
+
+  it('acepta justo el tope del backend y rechaza uno más', () => {
+    const atLimit = 'magnet:?' + 'a'.repeat(MAGNET_MAX_LENGTH - 'magnet:?'.length)
+    expect(magnetFormSchema.safeParse({ magnet: atLimit }).success).toBe(true)
+    expect(magnetFormSchema.safeParse({ magnet: atLimit + 'a' }).success).toBe(false)
+  })
+
+  it('no valida el infohash: eso es del backend (1030)', () => {
+    expect(magnetFormSchema.safeParse({ magnet: 'magnet:?dn=sin-infohash' }).success).toBe(true)
+  })
+})

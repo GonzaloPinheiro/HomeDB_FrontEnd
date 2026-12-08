@@ -8,6 +8,8 @@ import {
   getFileKind,
   getProgressCaption,
   getProgressView,
+  hasActiveTorrents,
+  isActiveStatus,
 } from './presentation'
 import type { Torrent, TorrentFile } from './types'
 
@@ -160,7 +162,52 @@ describe('countByCategory', () => {
       torrent({ id: 2, category: 'series' }),
       torrent({ id: 3, category: 'series' }),
     ])
-    expect(counts).toEqual({ movies: 1, series: 2, music: 0, books: 0, software: 0 })
+    expect(counts).toEqual({ media: 0, movies: 1, series: 2, music: 0, books: 0, software: 0 })
+  })
+
+  it('un torrent real cae en `media`', () => {
+    expect(countByCategory([torrent({ category: 'media' })]).media).toBe(1)
+  })
+})
+
+describe('torrents reales (CLAUDE.md §5.4: el backend aún no da progreso ni tamaño)', () => {
+  it('descargando sin porcentaje: barra sin valor y texto «Descargando», nunca un 0 % inventado', () => {
+    const real = torrent({ status: 'downloading', progressPercent: null, sizeBytes: null })
+    expect(getProgressView(real)).toEqual({ value: null, label: '—', tone: 'accent' })
+    expect(getProgressCaption(real)).toBe('Descargando')
+  })
+
+  it('en cola sin posición: «En cola»', () => {
+    expect(getProgressCaption(torrent({ status: 'queued', queuePosition: null }))).toBe('En cola')
+  })
+
+  it('descargado: barra completa en verde y «Descarga terminada» (no «Siembra finalizada»)', () => {
+    const done = torrent({ status: 'downloaded' })
+    expect(getProgressView(done)).toEqual({ value: 100, label: '100 %', tone: 'positive' })
+    expect(getProgressCaption(done)).toBe('Descarga terminada')
+  })
+
+  it('cancelado: sin valor, neutro y «Descarga cancelada»', () => {
+    const cancelled = torrent({ status: 'cancelled' })
+    expect(getProgressView(cancelled)).toEqual({ value: null, label: '—', tone: 'neutral' })
+    expect(getProgressCaption(cancelled)).toBe('Descarga cancelada')
+  })
+})
+
+describe('isActiveStatus / hasActiveTorrents', () => {
+  it('solo la cola y la descarga están en curso', () => {
+    expect(isActiveStatus('queued')).toBe(true)
+    expect(isActiveStatus('downloading')).toBe(true)
+    for (const status of ['downloaded', 'cancelled', 'error', 'paused', 'seeding', 'completed', 'contentDeleted'] as const) {
+      expect(isActiveStatus(status)).toBe(false)
+    }
+  })
+
+  it('hay torrents en curso si alguno lo está; sin datos o vacío, no', () => {
+    expect(hasActiveTorrents(undefined)).toBe(false)
+    expect(hasActiveTorrents([])).toBe(false)
+    expect(hasActiveTorrents([torrent({ status: 'downloaded' }), torrent({ status: 'error' })])).toBe(false)
+    expect(hasActiveTorrents([torrent({ status: 'downloaded' }), torrent({ status: 'queued' })])).toBe(true)
   })
 })
 

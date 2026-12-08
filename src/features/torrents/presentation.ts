@@ -1,7 +1,7 @@
 import { formatBytes } from '@/shared/lib/formatBytes'
 import { formatTime } from '@/shared/lib/formatDate'
 
-import type { Torrent, TorrentCategory, TorrentFile } from './types'
+import type { Torrent, TorrentCategory, TorrentFile, TorrentStatus } from './types'
 
 // CLAUDE.md §6.19: lógica de presentación pura de Torrents (textos derivados del
 // modelo, agregados), sin React ni red — por eso se testea directamente
@@ -44,6 +44,7 @@ export function getProgressView(torrent: Torrent): ProgressView {
     case 'error':
       return { value: progress?.value ?? null, label: progress?.label ?? '—', tone: 'critical' }
     case 'completed':
+    case 'downloaded':
       return { value: 100, label: '100 %', tone: 'positive' }
     case 'seeding': {
       // Sembrando, lo que importa es el ratio: la barra mide cuánto falta para el objetivo
@@ -55,6 +56,7 @@ export function getProgressView(torrent: Torrent): ProgressView {
       return { value, label: formatRatio(torrent.ratio), tone: 'positive' }
     }
     case 'queued':
+    case 'cancelled':
     case 'contentDeleted':
       return { value: null, label: '—', tone: 'neutral' }
   }
@@ -91,6 +93,11 @@ export function getProgressCaption(torrent: Torrent): string {
         : `Ratio ${formatRatio(torrent.ratio)}`
     case 'completed':
       return 'Siembra finalizada'
+    // CLAUDE.md §5.4: `Downloaded` = «descarga terminada, pendiente de organizar»; el back no siembra
+    case 'downloaded':
+      return 'Descarga terminada'
+    case 'cancelled':
+      return 'Descarga cancelada'
     case 'error':
       return torrent.errorMessage ?? 'Error desconocido'
     case 'contentDeleted':
@@ -100,9 +107,22 @@ export function getProgressCaption(torrent: Torrent): string {
 
 // ---- Listado -----------------------------------------------------------
 
+/**
+ * Un torrent «en curso»: el servidor aún lo mueve y su estado puede cambiar solo (de cola a
+ * descargando, a descargado). Es lo único que se puede cancelar y lo único que NO se puede
+ * borrar (409, §5.4), y mientras haya alguno se sondea la lista (§7.9).
+ */
+export function isActiveStatus(status: TorrentStatus): boolean {
+  return status === 'queued' || status === 'downloading'
+}
+
+export function hasActiveTorrents(torrents: readonly Torrent[] | undefined): boolean {
+  return torrents?.some((torrent) => isActiveStatus(torrent.status)) ?? false
+}
+
 /** Cuántos torrents hay en cada categoría (todas presentes, aunque sea con 0). */
 export function countByCategory(torrents: readonly Torrent[]): Record<TorrentCategory, number> {
-  const counts: Record<TorrentCategory, number> = { movies: 0, series: 0, music: 0, books: 0, software: 0 }
+  const counts: Record<TorrentCategory, number> = { media: 0, movies: 0, series: 0, music: 0, books: 0, software: 0 }
   for (const torrent of torrents) counts[torrent.category] += 1
   return counts
 }

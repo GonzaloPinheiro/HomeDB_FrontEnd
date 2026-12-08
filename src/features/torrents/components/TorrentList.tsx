@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import { CircleAlert, Download } from 'lucide-react'
+import { CircleAlert, Download, Plus } from 'lucide-react'
 
 import { toApiError } from '@/shared/api/client'
 import { EmptyState } from '@/shared/components/EmptyState'
@@ -9,6 +9,7 @@ import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
 
 import { WIDE_ROW_GRID, type ListLayout } from '../layout'
+import type { TorrentActionId } from '../actions'
 import type { Torrent } from '../types'
 import { TorrentListSkeleton } from './TorrentListSkeleton'
 import { TorrentRow } from './TorrentRow'
@@ -18,6 +19,9 @@ type TorrentListProps = {
   layout: ListLayout
   selectedId: number | null
   onSelect: (id: number) => void
+  onAction: (torrent: Torrent, action: TorrentActionId) => void
+  /** Abre el modal de añadir desde el estado vacío (§6.9: botón solo si hay algo que hacer). */
+  onAdd: () => void
   className?: string
 }
 
@@ -43,7 +47,7 @@ function ColumnHeaders() {
 // CLAUDE.md §6.19: tarjeta con la lista de torrents y sus estados de carga, error
 // y vacío (§6.9, §6.10). El error se decide con `data === undefined` y no con
 // `isError` (§7.1): un refetch fallido no debe tapar una lista que ya se tiene.
-export function TorrentList({ query, layout, selectedId, onSelect, className }: TorrentListProps) {
+export function TorrentList({ query, layout, selectedId, onSelect, onAction, onAdd, className }: TorrentListProps) {
   const torrents = query.data
 
   return (
@@ -65,7 +69,13 @@ export function TorrentList({ query, layout, selectedId, onSelect, className }: 
         <EmptyState
           icon={Download}
           title="Todavía no hay torrents"
-          description="Añade un torrent o un enlace magnet y aparecerá aquí con su progreso."
+          description="Añade un enlace magnet y aparecerá aquí."
+          action={
+            <Button onClick={onAdd}>
+              <Plus />
+              Añadir torrent
+            </Button>
+          }
         />
       ) : (
         <>
@@ -78,6 +88,7 @@ export function TorrentList({ query, layout, selectedId, onSelect, className }: 
                 layout={layout}
                 selected={torrent.id === selectedId}
                 onSelect={onSelect}
+                onAction={onAction}
               />
             ))}
           </ul>

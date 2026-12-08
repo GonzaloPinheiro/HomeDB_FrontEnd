@@ -4,6 +4,7 @@ import type { FileRole, TorrentCategory, TorrentStatus } from './types'
 // componente reescriba "Películas" o "Sembrando" por su cuenta.
 
 export const CATEGORY_LABELS: Record<TorrentCategory, string> = {
+  media: 'Medios',
   movies: 'Películas',
   series: 'Series',
   music: 'Música',
@@ -14,6 +15,8 @@ export const CATEGORY_LABELS: Record<TorrentCategory, string> = {
 export const STATUS_LABELS: Record<TorrentStatus, string> = {
   downloading: 'Descargando',
   queued: 'En cola',
+  downloaded: 'Descargado',
+  cancelled: 'Cancelado',
   paused: 'Pausado',
   seeding: 'Sembrando',
   completed: 'Completado',

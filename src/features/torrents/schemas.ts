@@ -1,0 +1,85 @@
+import { z } from 'zod'
+
+import { wireEnum } from '@/shared/lib/wireEnum'
+
+// CLAUDE.md §5.4 (Torrents): forma REAL de lo que devuelve `api/torrents`, verificada
+// contra `TorrentResponseDto`, `TorrentsController` y los enums `TorrentPhase` y
+// `TorrentType` de la rama `development` del backend (diciembre 2026).
+//
+// Es el contrato del cable, no el modelo de la pantalla: `types.ts` (`Torrent`) es lo
+// que pintan los componentes y mezcla datos reales con los que aún son maqueta
+// (§6.19). Mantenerlos separados evita que un campo de ejemplo parezca del backend.
+//
+// `phase` y `type` llegan como NÚMERO (el backend no registra `JsonStringEnumConverter`,
+// §5.4) y `wireEnum` los normaliza a literales; acepta también el nombre como string.
+// Un valor que el front no conozca falla el parseo: es la red de seguridad ante una
+// fase nueva del backend (§2) en vez de pintarla con un estado inventado.
+
+export type TorrentPhase = 'queued' | 'downloading' | 'downloaded' | 'failed' | 'cancelled'
+export type TorrentType = 'media'
+
+const PHASE_BY_WIRE = {
+  '1': 'queued',
+  Queued: 'queued',
+  '2': 'downloading',
+  Downloading: 'downloading',
+  '3': 'downloaded',
+  Downloaded: 'downloaded',
+  '4': 'failed',
+  Failed: 'failed',
+  '5': 'cancelled',
+  Cancelled: 'cancelled',
+} as const satisfies Record<string, TorrentPhase>
+
+const TYPE_BY_WIRE = {
+  '1': 'media',
+  Media: 'media',
+} as const satisfies Record<string, TorrentType>
+
+// `GET /torrents`, `GET /torrents/{id}`, `POST /torrents/magnet`, `POST /torrents/{id}/cancel`
+// y `DELETE /torrents/{id}` devuelven todos este mismo DTO (el último, el que se borró).
+export const torrentDtoSchema = z.object({
+  id: z.number(),
+  /** 40 caracteres hexadecimales en minúsculas; único en el backend. */
+  infoHash: z.string(),
+  name: z.string(),
+  type: wireEnum<TorrentType>(TYPE_BY_WIRE),
+  phase: wireEnum<TorrentPhase>(PHASE_BY_WIRE),
+  /** Clave de la ubicación de almacenamiento de destino (`media`…), no una ruta. */
+  destinationLocationKey: z.string(),
+  /** Motivo del fallo (en inglés, tal cual lo da el motor): solo con la fase `failed`. */
+  errorMessage: z.string().nullable(),
+  ownerId: z.number(),
+  /** ISO UTC con `Z` (§5.5). */
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+export type TorrentDto = z.infer<typeof torrentDtoSchema>
+
+export const torrentPageSchema = z.object({
+  items: z.array(torrentDtoSchema),
+  totalCount: z.number(),
+  page: z.number(),
+  pageSize: z.number(),
+  totalPages: z.number(),
+})
+export type TorrentPage = z.infer<typeof torrentPageSchema>
+
+// ---- Formulario «Añadir torrent» ----------------------------------------
+
+/** Tope del backend (`MagnetLinkParser.MaxLength`): más largo da 1030. */
+export const MAGNET_MAX_LENGTH = 4096
+
+// Solo lo básico y barato de comprobar aquí (§7.6): que haya algo, que parezca un magnet y que no
+// se pase del tope. La validación de verdad —el infohash `btih`, hexadecimal o base32— es del
+// backend (`MagnetLinkParser`) y llega como 1030 junto al campo; duplicarla en el front sería
+// otra copia que mantener (§5.4).
+export const magnetFormSchema = z.object({
+  magnet: z
+    .string()
+    .trim()
+    .min(1, 'Pega un enlace magnet')
+    .max(MAGNET_MAX_LENGTH, `El enlace es demasiado largo (máximo ${MAGNET_MAX_LENGTH} caracteres)`)
+    .refine((value) => /^magnet:\?/i.test(value), 'Debe empezar por "magnet:?"'),
+})
+export type MagnetFormValues = z.infer<typeof magnetFormSchema>
