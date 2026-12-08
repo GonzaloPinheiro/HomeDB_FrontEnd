@@ -1,23 +1,116 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+
+import { api, toApiError, unwrap } from '@/shared/api/client'
+import type { ApiObjResponse } from '@/shared/types/api'
 
 import { listTorrentFiles, listTorrents } from './mock/mockApi'
+import { torrentDtoSchema, torrentPageSchema, type TorrentDto, type TorrentPage } from './schemas'
 
 // CLAUDE.md §6.19, §7.1: único punto de acceso a datos de Torrents — los
 // componentes solo conocen estos hooks.
-// PENDIENTE (CLAUDE.md §6.19): hoy leen de `./mock/mockApi` porque el backend aún no
-// tiene endpoints de torrents (solo el flag de módulo, §5.3). Al implementarlos:
-//   1. Releer el código real del backend (§2) y documentar los endpoints en §5.4.
-//   2. Sustituir cada `queryFn` por la llamada real con `api` + `unwrap` + schema
-//      de Zod (`schemas.ts`), y ajustar `types.ts` a la forma real.
-//   3. Para las descargas activas, añadir `refetchInterval` (como hace el Monitor,
-//      §7.9) y cuidar que no gaste el rate limit global (§7.4).
-//   4. Borrar la carpeta `mock/` y el `<MockBadge />` de `TorrentsHeader`.
-// Los componentes no deberían necesitar ningún cambio.
+//
+// Estado de la integración (diciembre 2026): el backend ya tiene añadir magnet,
+// listar, cancelar y borrar (§5.4); las llamadas reales viven abajo
+// (`fetchTorrentPage` y las tres mutations). Lo demás sigue siendo maqueta:
+// PENDIENTE (CLAUDE.md §6.19): `useTorrents` y `useTorrentFiles` todavía leen de
+// `./mock/mockApi` — la Fase 2 de la integración pasa la lista a `fetchTorrentPage`
+// (con el modelo de pantalla ya adaptado) y los ficheros seguirán en mock hasta que
+// el backend los exponga. Cuando no quede nada de mock, borrar `mock/` y el
+// `<MockBadge />` de `TorrentsHeader`.
 
 export const torrentKeys = {
   all: ['torrents'] as const,
   list: () => [...torrentKeys.all, 'list'] as const,
   files: (torrentId: number) => [...torrentKeys.all, 'files', torrentId] as const,
+}
+
+/** Máximo que admite el backend por página (`GetTorrentsRequestDto`, `[Range(1, 200)]`). */
+export const TORRENTS_PAGE_SIZE = 200
+
+/**
+ * Cada cuánto se vuelve a pedir la lista mientras algún torrent está en cola o
+ * descargando (§7.9). 12 peticiones/min, muy por debajo del limitador global del
+ * backend (§7.4); sin torrents activos no se sondea.
+ */
+export const TORRENTS_POLL_MS = 5_000
+
+/**
+ * GET /torrents — módulo `Torrents`, sin exigir rol Admin: quien lo tiene ve los
+ * torrents de TODOS los usuarios (§5.4). Orden fijo del backend: el más reciente primero.
+ *
+ * PENDIENTE (CLAUDE.md §5.4): se pide UNA sola página, la más grande que admite el
+ * backend (200). La pantalla no tiene paginación; con más de 200 torrents los más
+ * antiguos no se verían. En un servidor casero no se espera llegar, pero `totalCount`
+ * permite avisarlo si ocurre.
+ */
+export async function fetchTorrentPage(): Promise<TorrentPage> {
+  const response = await api.get<ApiObjResponse<unknown>>('/torrents', {
+    params: { page: 1, pageSize: TORRENTS_PAGE_SIZE },
+  })
+  return torrentPageSchema.parse(unwrap(response.data))
+}
+
+function toastError(error: unknown): void {
+  toast.error(toApiError(error).message)
+}
+
+/**
+ * POST /torrents/magnet — `{ magnet }`. NO muestra toast de error por su cuenta: quien
+ * la usa (el modal de añadir) pinta 1030 y 1031 junto al campo y el resto como toast,
+ * igual que el formulario de perfil (§6.20). Con un infohash ya `Failed`/`Cancelled`
+ * el backend reutiliza la fila en vez de dar 409 (§5.4), así que también sirve de
+ * «reintentar» si se tiene el enlace.
+ */
+export function useAddMagnet() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (magnet: string): Promise<TorrentDto> => {
+      const response = await api.post<ApiObjResponse<unknown>>('/torrents/magnet', { magnet })
+      return torrentDtoSchema.parse(unwrap(response.data))
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: torrentKeys.list() })
+    },
+  })
+}
+
+/**
+ * POST /torrents/{id}/cancel — solo con fase `queued` o `downloading` (si no, 409/1033).
+ * En el backend solo cambia la fase a `Cancelled`; quitarlo del motor y borrar lo
+ * parcial es cosa de un servicio en segundo plano que aún no existe (§5.4).
+ */
+export function useCancelTorrent() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (torrentId: number): Promise<TorrentDto> => {
+      const response = await api.post<ApiObjResponse<unknown>>(`/torrents/${torrentId}/cancel`)
+      return torrentDtoSchema.parse(unwrap(response.data))
+    },
+    // Un 404/409 suele significar que la lista estaba desactualizada: se refresca también al fallar
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: torrentKeys.list() })
+    },
+    onError: toastError,
+  })
+}
+
+/**
+ * DELETE /torrents/{id} — solo con fase distinta de `queued`/`downloading` (409/1033: hay
+ * que cancelar antes). Borra el REGISTRO; no toca los archivos descargados (§5.4).
+ */
+export function useDeleteTorrent() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (torrentId: number): Promise<TorrentDto> => {
+      const response = await api.delete<ApiObjResponse<unknown>>(`/torrents/${torrentId}`)
+      return torrentDtoSchema.parse(unwrap(response.data))
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: torrentKeys.list() })
+    },
+    onError: toastError,
+  })
 }
 
 export function useTorrents() {

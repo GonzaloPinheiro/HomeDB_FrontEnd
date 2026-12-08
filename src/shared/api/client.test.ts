@@ -104,6 +104,40 @@ describe('rate limit (429)', () => {
   })
 })
 
+describe('torrents (1030-1033, CLAUDE.md §5.1)', () => {
+  function torrentError(status: number, errorCode: number) {
+    const axiosError = new AxiosError(`status ${status}`)
+    axiosError.response = {
+      status,
+      data: envelope({ result: false, errorCode, errorMessage: "A torrent with infohash 'abc' already exists." }),
+    } as never
+    return axiosError
+  }
+
+  it('cada código tiene su mensaje propio en español, no el errorMessage en inglés del backend', () => {
+    const cases: Array<[number, number]> = [
+      [400, ApiErrorCodes.InvalidMagnetLink],
+      [409, ApiErrorCodes.TorrentAlreadyExists],
+      [404, ApiErrorCodes.TorrentNotFound],
+      [409, ApiErrorCodes.TorrentInvalidPhase],
+    ]
+    const messages = cases.map(([status, code]) => toApiError(torrentError(status, code)).message)
+    for (const message of messages) expect(message).not.toMatch(/infohash|torrent with/i)
+    // Cuatro códigos, cuatro textos distintos: ninguno cae en el genérico
+    expect(new Set(messages).size).toBe(4)
+    expect(messages).not.toContain(getErrorMessage(null))
+  })
+
+  it('los códigos coinciden con los del backend (ApiErrorCodes.cs)', () => {
+    expect([
+      ApiErrorCodes.InvalidMagnetLink,
+      ApiErrorCodes.TorrentAlreadyExists,
+      ApiErrorCodes.TorrentNotFound,
+      ApiErrorCodes.TorrentInvalidPhase,
+    ]).toEqual([1030, 1031, 1032, 1033])
+  })
+})
+
 describe('almacenamiento multi-ubicación (1028 / 1029, CLAUDE.md §5.1)', () => {
   function storageError(status: number, errorCode: number) {
     const axiosError = new AxiosError(`status ${status}`)

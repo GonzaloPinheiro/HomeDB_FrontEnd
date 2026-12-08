@@ -44,6 +44,16 @@ export const ApiErrorCodes = {
   StorageLocationUnavailable: 1028,
   /** HTTP 507: no cabe por el espacio libre mínimo del disco o por el tope de la ubicación. */
   StorageLocationFull: 1029,
+  // CLAUDE.md §5.4: torrents (TorrentsController, ExceptionHandlerMiddleware) —
+  // verificados contra la rama development del backend (diciembre 2026).
+  /** HTTP 400: el enlace magnet no es válido. El `errorMessage` del back llega en inglés. */
+  InvalidMagnetLink: 1030,
+  /** HTTP 409: el infohash ya está registrado y en curso o terminado. */
+  TorrentAlreadyExists: 1031,
+  /** HTTP 404. */
+  TorrentNotFound: 1032,
+  /** HTTP 409: cancelar algo que no está en cola ni descargando, o borrar algo que sí lo está. */
+  TorrentInvalidPhase: 1033,
   InternalError: 9999,
 } as const
 
@@ -79,6 +89,10 @@ const ERROR_MESSAGES: Record<number, string> = {
   [ApiErrorCodes.StorageLocationUnavailable]:
     'Un disco de almacenamiento no está disponible — inténtalo de nuevo cuando vuelva a estar conectado',
   [ApiErrorCodes.StorageLocationFull]: 'No hay espacio suficiente en el almacenamiento del servidor',
+  [ApiErrorCodes.InvalidMagnetLink]: 'El enlace magnet no es válido',
+  [ApiErrorCodes.TorrentAlreadyExists]: 'Ese torrent ya está añadido',
+  [ApiErrorCodes.TorrentNotFound]: 'El torrent no existe o ya se eliminó',
+  [ApiErrorCodes.TorrentInvalidPhase]: 'Esta acción no se puede hacer con el torrent en su estado actual',
   [ApiErrorCodes.InternalError]: 'Error inesperado del servidor',
 }
 
