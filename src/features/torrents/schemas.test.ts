@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { torrentDtoSchema, torrentPageSchema } from './schemas'
+import { MAGNET_MAX_LENGTH, magnetFormSchema, torrentDtoSchema, torrentPageSchema } from './schemas'
 
 // Forma real de `TorrentResponseDto` (CLAUDE.md §5.4): camelCase y enums como número
 const WIRE = {
@@ -68,5 +68,39 @@ describe('torrentPageSchema', () => {
     expect(torrentPageSchema.parse({ items: [], totalCount: 0, page: 1, pageSize: 200, totalPages: 0 }).items).toEqual(
       [],
     )
+  })
+})
+
+describe('magnetFormSchema', () => {
+  const MAGNET = 'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Ejemplo'
+
+  it('acepta un magnet y le quita los espacios de los extremos', () => {
+    expect(magnetFormSchema.parse({ magnet: `  ${MAGNET}\n` }).magnet).toBe(MAGNET)
+  })
+
+  it('el prefijo no distingue mayúsculas (igual que el backend)', () => {
+    expect(magnetFormSchema.safeParse({ magnet: 'MAGNET:?xt=urn:btih:abc' }).success).toBe(true)
+  })
+
+  it('vacío o solo espacios: pide pegar un enlace', () => {
+    const result = magnetFormSchema.safeParse({ magnet: '   ' })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0].message).toBe('Pega un enlace magnet')
+  })
+
+  it('algo que no es un magnet se rechaza con un mensaje claro, sin llegar al backend', () => {
+    const result = magnetFormSchema.safeParse({ magnet: 'https://ejemplo.com/archivo.torrent' })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0].message).toBe('Debe empezar por "magnet:?"')
+  })
+
+  it('acepta justo el tope del backend y rechaza uno más', () => {
+    const atLimit = 'magnet:?' + 'a'.repeat(MAGNET_MAX_LENGTH - 'magnet:?'.length)
+    expect(magnetFormSchema.safeParse({ magnet: atLimit }).success).toBe(true)
+    expect(magnetFormSchema.safeParse({ magnet: atLimit + 'a' }).success).toBe(false)
+  })
+
+  it('no valida el infohash: eso es del backend (1030)', () => {
+    expect(magnetFormSchema.safeParse({ magnet: 'magnet:?dn=sin-infohash' }).success).toBe(true)
   })
 })

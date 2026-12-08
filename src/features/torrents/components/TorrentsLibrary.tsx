@@ -1,13 +1,18 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
+import { notAvailableYet } from '@/shared/lib/notAvailableYet'
 import { cn } from '@/shared/lib/utils'
 
+import { IMPLEMENTED_ACTIONS, type TorrentActionId } from '../actions'
 import { useTorrents } from '../api'
 import { LG_QUERY, XL_QUERY, resolveListLayout } from '../layout'
 import { countByCategory } from '../presentation'
+import type { Torrent } from '../types'
 import { useSelectedTorrent } from '../useSelectedTorrent'
+import { AddMagnetModal } from './AddMagnetModal'
 import { TorrentFilesPanel } from './TorrentFilesPanel'
+import { TorrentConfirmModal, type TorrentConfirmAction } from './TorrentConfirmModal'
 import { TorrentList } from './TorrentList'
 import { TORRENT_TRIGGER_ATTRIBUTE } from './TorrentRow'
 import { TorrentsHeader } from './TorrentsHeader'
@@ -19,8 +24,12 @@ import { TorrentsToolbar } from './TorrentsToolbar'
 // los filtros, que no pintan nada mientras se ven los ficheros) y se vuelve con el
 // botón del panel, con Esc o con «atrás» del navegador (el torrent abierto vive en
 // la URL, `useSelectedTorrent`).
+// Modal abierto, como en el explorador de archivos: el torrent de una confirmación se fija al abrir
+type ModalState = { type: 'add' } | { type: 'confirm'; action: TorrentConfirmAction; torrent: Torrent } | null
+
 export function TorrentsLibrary() {
   const torrents = useTorrents()
+  const [modal, setModal] = useState<ModalState>(null)
   const { selectedId, select, clear } = useSelectedTorrent()
   const isLg = useMediaQuery(LG_QUERY)
   const isXl = useMediaQuery(XL_QUERY)
@@ -50,13 +59,23 @@ export function TorrentsLibrary() {
 
   const data = torrents.data
 
+  // CLAUDE.md §6.19: solo cancelar y eliminar están conectadas al backend (§5.4); el resto de la
+  // matriz de acciones es maqueta y avisa en vez de quedarse muda
+  const handleAction = (torrent: Torrent, action: TorrentActionId) => {
+    if (!IMPLEMENTED_ACTIONS.has(action)) {
+      notAvailableYet()
+      return
+    }
+    if (action === 'cancel' || action === 'remove') setModal({ type: 'confirm', action, torrent })
+  }
+
   return (
     <div
       onKeyDown={handleKeyDown}
       className="flex min-h-full flex-col gap-[22px] px-4 py-6 sm:px-8 sm:py-[26px]"
     >
       <div className={cn('flex flex-col gap-[22px]', replacesList && 'hidden')}>
-        <TorrentsHeader />
+        <TorrentsHeader onAdd={() => setModal({ type: 'add' })} />
         <TorrentsToolbar
           counts={data ? countByCategory(data) : undefined}
           total={data?.length}
@@ -73,10 +92,17 @@ export function TorrentsLibrary() {
           layout={layout}
           selectedId={selected?.id ?? null}
           onSelect={select}
+          onAction={handleAction}
+          onAdd={() => setModal({ type: 'add' })}
           className={cn(replacesList && 'hidden')}
         />
         {selected && <TorrentFilesPanel torrent={selected} onClose={clear} moveFocusOnOpen={replacesList} />}
       </div>
+
+      <AddMagnetModal open={modal?.type === 'add'} onClose={() => setModal(null)} />
+      {modal?.type === 'confirm' && (
+        <TorrentConfirmModal open onClose={() => setModal(null)} action={modal.action} torrent={modal.torrent} />
+      )}
     </div>
   )
 }

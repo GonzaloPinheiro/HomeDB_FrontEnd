@@ -4,6 +4,7 @@ import { SelectCheckbox } from '@/shared/components/SelectCheckbox'
 import { formatBytes } from '@/shared/lib/formatBytes'
 import { cn } from '@/shared/lib/utils'
 
+import type { TorrentActionId } from '../actions'
 import { FILES_PANEL_ID, WIDE_ROW_GRID, type ListLayout } from '../layout'
 import { CATEGORY_LABELS } from '../labels'
 import type { Torrent } from '../types'
@@ -24,9 +25,10 @@ type TorrentRowProps = {
   layout: ListLayout
   selected: boolean
   onSelect: (id: number) => void
+  onAction: (torrent: Torrent, action: TorrentActionId) => void
 }
 
-function TorrentIdentity({ torrent, layout, selected, onSelect }: TorrentRowProps) {
+function TorrentIdentity({ torrent, layout, selected, onSelect }: Omit<TorrentRowProps, 'onAction'>) {
   const compact = layout === 'compact'
   return (
     <div className="min-w-0">
@@ -67,7 +69,7 @@ function TorrentIdentity({ torrent, layout, selected, onSelect }: TorrentRowProp
 // `compact` = tarjeta apilada para móvil y para cuando el panel de ficheros le
 // quita ancho a la lista. Las piezas (identidad, estado, progreso, acciones) son
 // las mismas: solo cambia cómo se reparten.
-export function TorrentRow({ torrent, layout, selected, onSelect }: TorrentRowProps) {
+export function TorrentRow({ torrent, layout, selected, onSelect, onAction }: TorrentRowProps) {
   const handleRowClick = (event: MouseEvent<HTMLLIElement>) => {
     if ((event.target as HTMLElement).closest(INTERACTIVE_SELECTOR)) return
     onSelect(torrent.id)
@@ -91,13 +93,13 @@ export function TorrentRow({ torrent, layout, selected, onSelect }: TorrentRowPr
           <TorrentIdentity torrent={torrent} layout={layout} selected={selected} onSelect={onSelect} />
           <TorrentStatusBadge status={torrent.status} />
           <TorrentProgress torrent={torrent} />
-          <TorrentRowActions torrent={torrent} selected={selected} />
+          <TorrentRowActions torrent={torrent} selected={selected} onAction={onAction} />
         </div>
       ) : (
         <div className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2.5">
           <div className="pt-0.5">{checkbox}</div>
           <TorrentIdentity torrent={torrent} layout={layout} selected={selected} onSelect={onSelect} />
-          <TorrentRowActions torrent={torrent} selected={selected} />
+          <TorrentRowActions torrent={torrent} selected={selected} onAction={onAction} />
           <div className="col-span-2 col-start-2 flex flex-wrap items-center gap-x-4 gap-y-2">
             {/* Ancho fijo (el del badge más largo, «Contenido borrado») para que las barras de todas las filas empiecen alineadas */}
             <div className="w-[8.75rem] shrink-0">

@@ -10,7 +10,7 @@ import {
 } from '@/shared/components/ui/dropdown-menu'
 import { cn } from '@/shared/lib/utils'
 
-import { getTorrentActions } from '../actions'
+import { getTorrentActions, type TorrentActionId } from '../actions'
 import type { Torrent } from '../types'
 import { ACTION_ICONS } from './actionIcons'
 
@@ -19,9 +19,16 @@ const ICON_BUTTON = "relative h-8 w-8 after:absolute after:-inset-1.5 after:cont
 
 // CLAUDE.md §6.19: la acción principal del estado, siempre visible en la fila, y
 // un menú «⋯» con el resto (secundarias, comunes y destructivas al final).
-// PENDIENTE (CLAUDE.md §6.19): maqueta — ni los botones ni los elementos del menú
-// hacen nada; al conectar el backend, cada acción recibirá su mutation (§7.1).
-export function TorrentRowActions({ torrent, selected }: { torrent: Torrent; selected: boolean }) {
+// Cancelar y eliminar son reales (la pantalla abre su confirmación, §11); el resto de acciones
+// avisan con «Todavía no disponible» hasta que el backend las ofrezca (§5.4).
+// PENDIENTE (CLAUDE.md §6.19): cada acción nueva del backend se añade a `IMPLEMENTED_ACTIONS`.
+type TorrentRowActionsProps = {
+  torrent: Torrent
+  selected: boolean
+  onAction: (torrent: Torrent, action: TorrentActionId) => void
+}
+
+export function TorrentRowActions({ torrent, selected, onAction }: TorrentRowActionsProps) {
   const { primary, menu, destructive } = getTorrentActions(torrent.status)
   const PrimaryIcon = ACTION_ICONS[primary.id]
 
@@ -32,6 +39,7 @@ export function TorrentRowActions({ torrent, selected }: { torrent: Torrent; sel
         variant="ghost"
         size="icon"
         title={primary.label}
+        onClick={() => onAction(torrent, primary.id)}
         aria-label={`${primary.label}: ${torrent.name}`}
         // Al pasar el ratón por la fila (o seleccionada) el botón principal cobra forma de botón
         className={cn(
@@ -59,7 +67,7 @@ export function TorrentRowActions({ torrent, selected }: { torrent: Torrent; sel
           {menu.map((action) => {
             const Icon = ACTION_ICONS[action.id]
             return (
-              <DropdownMenuItem key={action.id}>
+              <DropdownMenuItem key={action.id} onSelect={() => onAction(torrent, action.id)}>
                 <Icon aria-hidden />
                 {action.label}
               </DropdownMenuItem>
@@ -69,7 +77,11 @@ export function TorrentRowActions({ torrent, selected }: { torrent: Torrent; sel
           {destructive.map((action) => {
             const Icon = ACTION_ICONS[action.id]
             return (
-              <DropdownMenuItem key={action.id} className="items-start text-critical-text focus:text-critical-text">
+              <DropdownMenuItem
+                key={action.id}
+                onSelect={() => onAction(torrent, action.id)}
+                className="items-start text-critical-text focus:text-critical-text"
+              >
                 <Icon className="mt-0.5" aria-hidden />
                 <span className="flex flex-col">
                   {action.label}

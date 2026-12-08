@@ -7,10 +7,11 @@ import { MockBadge } from '../mock/MockBadge'
 
 // CLAUDE.md §6.19: cabecera con el mismo ritmo que Inicio y Monitor (§6.18, §6.13):
 // línea secundaria + título grande a la izquierda, buscador y acción principal a la derecha.
-// PENDIENTE (CLAUDE.md §6.19): maqueta — el buscador no filtra y "Añadir torrent"
-// no abre nada. Con backend, el buscador filtrará en cliente con debounce
-// (`useDebounce`, §11) o por API, y "Añadir" abrirá un modal (archivo .torrent / magnet).
-export function TorrentsHeader() {
+// "Añadir torrent" abre el modal de magnet (real, §5.4).
+// PENDIENTE (CLAUDE.md §6.19): el buscador es maqueta y no filtra (el backend no tiene búsqueda,
+// §5.4). Con un filtro en cliente usaría debounce (`useDebounce`, §11); el modal admitirá además
+// un archivo .torrent cuando el backend lo soporte.
+export function TorrentsHeader({ onAdd }: { onAdd: () => void }) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div>
@@ -30,7 +31,7 @@ export function TorrentsHeader() {
           />
           <Input type="search" placeholder="Buscar torrent" aria-label="Buscar torrent" className="pl-9" />
         </div>
-        <Button type="button">
+        <Button type="button" onClick={onAdd}>
           <Plus />
           <span className="sm:hidden">Añadir</span>
           <span className="hidden sm:inline">Añadir torrent</span>

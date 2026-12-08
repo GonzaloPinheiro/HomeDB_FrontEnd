@@ -64,3 +64,22 @@ export const torrentPageSchema = z.object({
   totalPages: z.number(),
 })
 export type TorrentPage = z.infer<typeof torrentPageSchema>
+
+// ---- Formulario «Añadir torrent» ----------------------------------------
+
+/** Tope del backend (`MagnetLinkParser.MaxLength`): más largo da 1030. */
+export const MAGNET_MAX_LENGTH = 4096
+
+// Solo lo básico y barato de comprobar aquí (§7.6): que haya algo, que parezca un magnet y que no
+// se pase del tope. La validación de verdad —el infohash `btih`, hexadecimal o base32— es del
+// backend (`MagnetLinkParser`) y llega como 1030 junto al campo; duplicarla en el front sería
+// otra copia que mantener (§5.4).
+export const magnetFormSchema = z.object({
+  magnet: z
+    .string()
+    .trim()
+    .min(1, 'Pega un enlace magnet')
+    .max(MAGNET_MAX_LENGTH, `El enlace es demasiado largo (máximo ${MAGNET_MAX_LENGTH} caracteres)`)
+    .refine((value) => /^magnet:\?/i.test(value), 'Debe empezar por "magnet:?"'),
+})
+export type MagnetFormValues = z.infer<typeof magnetFormSchema>
