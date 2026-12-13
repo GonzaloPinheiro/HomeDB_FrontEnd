@@ -47,12 +47,22 @@ export const torrentDtoSchema = z.object({
   phase: wireEnum<TorrentPhase>(PHASE_BY_WIRE),
   /** Clave de la ubicación de almacenamiento de destino (`media`…), no una ruta. */
   destinationLocationKey: z.string(),
-  /** Motivo del fallo (en inglés, tal cual lo da el motor): solo con la fase `failed`. */
+  /** Motivo del fallo, ya en español (lo redacta el backend): solo con la fase `failed`. */
   errorMessage: z.string().nullable(),
   ownerId: z.number(),
   /** ISO UTC con `Z` (§5.5). */
   createdAt: z.string(),
   updatedAt: z.string(),
+  // Lectura EN VIVO del motor (qBittorrent), solo en memoria del backend: vienen con la fase
+  // `downloading` y mientras haya una lectura; en cola, tras reiniciar la API o con el motor sin
+  // responder son `null`. El `default(null)` tolera un backend desplegado sin ese commit (un campo
+  // ausente haría fallar el parseo de TODA la lista); quitarlo cuando esté en producción.
+  /** 0-1 (no 0-100). */
+  progress: z.number().nullable().default(null),
+  /** `null` hasta que el motor obtiene los metadatos: el magnet no incluye el tamaño. */
+  sizeBytes: z.number().nullable().default(null),
+  /** Bytes por segundo, instantáneo (no una media). */
+  downloadSpeedBytes: z.number().nullable().default(null),
 })
 export type TorrentDto = z.infer<typeof torrentDtoSchema>
 

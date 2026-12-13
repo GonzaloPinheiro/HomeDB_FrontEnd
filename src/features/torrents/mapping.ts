@@ -25,9 +25,21 @@ const CATEGORY_BY_TYPE: Record<TorrentType, TorrentCategory> = {
 }
 
 /**
- * Todo lo que el backend aún no expone va a `null` (§5.4): progreso, velocidad, tamaño,
- * ficheros, ratio, cola, pausa e importación. Nunca un valor de relleno: «0 %» o «0 B»
- * serían datos falsos, y la pantalla ya sabe pintar la ausencia (barra vacía y «—»).
+ * El backend no da el tiempo restante: se estima aquí con la velocidad INSTANTÁNEA (no una
+ * media), así que oscila. Sin tamaño (metadatos pendientes), sin progreso o con la descarga
+ * parada no hay estimación, y es mejor «—» que un dato inventado.
+ */
+export function estimateEtaSeconds(dto: TorrentDto): number | null {
+  const { progress, sizeBytes, downloadSpeedBytes } = dto
+  if (progress === null || sizeBytes === null || downloadSpeedBytes === null || downloadSpeedBytes <= 0) return null
+  return (sizeBytes * (1 - progress)) / downloadSpeedBytes
+}
+
+/**
+ * Progreso, tamaño y velocidad llegan del motor solo mientras descarga (§5.4). Todo lo que el
+ * backend aún no expone —ficheros, ratio, cola, pausa, importación— va a `null`, nunca a un
+ * valor de relleno: «0 %» o «0 B» serían datos falsos, y la pantalla ya sabe pintar la
+ * ausencia (barra vacía y «—»).
  */
 export function toTorrent(dto: TorrentDto): Torrent {
   return {
@@ -35,17 +47,17 @@ export function toTorrent(dto: TorrentDto): Torrent {
     name: dto.name,
     category: CATEGORY_BY_TYPE[dto.type],
     status: STATUS_BY_PHASE[dto.phase],
-    sizeBytes: null,
+    sizeBytes: dto.sizeBytes,
     fileCount: null,
-    progressPercent: null,
-    downloadBytesPerSec: null,
-    etaSeconds: null,
+    // El backend da 0-1; la pantalla trabaja en 0-100
+    progressPercent: dto.progress === null ? null : dto.progress * 100,
+    downloadBytesPerSec: dto.downloadSpeedBytes,
+    etaSeconds: estimateEtaSeconds(dto),
     queuePosition: null,
     pausedAt: null,
     ratio: null,
     ratioTarget: null,
-    // Solo con la fase `failed`; en inglés, tal cual lo da el motor (se muestra tal cual, como los
-    // fallos de los backups, §5.4)
+    // Solo con la fase `failed`; el backend ya lo redacta en español (se muestra tal cual)
     errorMessage: dto.errorMessage,
     pendingImport: null,
     addedAt: dto.createdAt,

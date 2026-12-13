@@ -1,7 +1,7 @@
 // CLAUDE.md §6.19: modelo de PANTALLA de Torrents — lo que pintan los componentes. NO es el
 // contrato del backend (ese es `schemas.ts`, §5.4): mezcla lo que el backend ya da (nombre,
-// fase, fecha, motivo del fallo) con lo que aún es maqueta (progreso, tamaño, ficheros, ratio,
-// cola, pausa, importación…). `mapping.ts` convierte uno en otro y deja a `null` todo lo que
+// fase, fecha, motivo del fallo y, mientras descarga, progreso, tamaño y velocidad) con lo que
+// aún es maqueta (ficheros, ratio, cola, pausa, importación…). `mapping.ts` convierte uno en otro y deja a `null` todo lo que
 // el backend todavía no expone, para no inventar datos.
 // PENDIENTE (CLAUDE.md §6.19): a medida que el backend exponga cada dato, rellenarlo en
 // `mapping.ts` desde `schemas.ts` (que gana los campos nuevos) y quitar el `null`.
@@ -44,13 +44,14 @@ export type Torrent = {
   name: string
   category: TorrentCategory
   status: TorrentStatus
-  /** `null` = el backend aún no lo expone (§5.4): hoy siempre `null` en un torrent real. */
+  /** `null` = sin lectura del motor o metadatos aún sin obtener (§5.4); solo llega mientras descarga. */
   sizeBytes: number | null
   /** `null` = el backend aún no lo expone (§5.4). */
   fileCount: number | null
-  /** 0-100. `null` = sin dato (en cola, contenido borrado o backend sin progreso, §5.4). */
+  /** 0-100. `null` = sin dato (en cola, sin lectura del motor o contenido borrado, §5.4). */
   progressPercent: number | null
   downloadBytesPerSec: number | null
+  /** Estimación del front con la velocidad instantánea (`estimateEtaSeconds`), no un dato del backend. */
   etaSeconds: number | null
   /** Solo en cola: 1 = el siguiente en empezar. */
   queuePosition: number | null
