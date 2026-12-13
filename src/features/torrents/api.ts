@@ -78,8 +78,8 @@ export function useAddMagnet() {
 
 /**
  * POST /torrents/{id}/cancel — solo con fase `queued` o `downloading` (si no, 409/1033).
- * En el backend solo cambia la fase a `Cancelled`; quitarlo del motor y borrar lo
- * parcial es cosa de un servicio en segundo plano que aún no existe (§5.4).
+ * El backend cambia la fase a `Cancelled` y es su servicio en segundo plano quien, en la
+ * siguiente pasada (unos segundos), quita el torrent del motor y borra lo parcial (§5.4).
  */
 export function useCancelTorrent() {
   const queryClient = useQueryClient()

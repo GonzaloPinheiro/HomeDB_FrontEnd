@@ -14,11 +14,35 @@ const WIRE = {
   ownerId: 3,
   createdAt: '2026-12-08T10:00:00Z',
   updatedAt: '2026-12-08T10:05:00Z',
+  progress: 0.25,
+  sizeBytes: 4_000_000_000,
+  downloadSpeedBytes: 1_500_000,
 }
 
 describe('torrentDtoSchema', () => {
   it('normaliza los enums numéricos del backend a literales', () => {
     expect(torrentDtoSchema.parse(WIRE)).toMatchObject({ type: 'media', phase: 'downloading' })
+  })
+
+  it('lee la lectura en vivo del motor tal cual (progreso de 0 a 1)', () => {
+    expect(torrentDtoSchema.parse(WIRE)).toMatchObject({
+      progress: 0.25,
+      sizeBytes: 4_000_000_000,
+      downloadSpeedBytes: 1_500_000,
+    })
+  })
+
+  it('acepta la lectura en null (en cola, API reiniciada, metadatos pendientes)', () => {
+    const parsed = torrentDtoSchema.parse({ ...WIRE, progress: null, sizeBytes: null, downloadSpeedBytes: null })
+    expect([parsed.progress, parsed.sizeBytes, parsed.downloadSpeedBytes]).toEqual([null, null, null])
+  })
+
+  it('un backend sin esos campos (despliegue anterior) no rompe la lista: quedan a null', () => {
+    const legacy: Partial<typeof WIRE> = { ...WIRE }
+    delete legacy.progress
+    delete legacy.sizeBytes
+    delete legacy.downloadSpeedBytes
+    expect(torrentDtoSchema.parse(legacy)).toMatchObject({ progress: null, sizeBytes: null, downloadSpeedBytes: null })
   })
 
   it.each([

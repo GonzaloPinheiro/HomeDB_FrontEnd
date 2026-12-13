@@ -170,8 +170,19 @@ describe('countByCategory', () => {
   })
 })
 
-describe('torrents reales (CLAUDE.md §5.4: el backend aún no da progreso ni tamaño)', () => {
-  it('descargando sin porcentaje: barra sin valor y texto «Descargando», nunca un 0 % inventado', () => {
+describe('torrents reales (CLAUDE.md §5.4: progreso, tamaño y velocidad solo con lectura del motor)', () => {
+  it('descargando con lectura del motor: porcentaje, velocidad y tiempo restante', () => {
+    const live = torrent({
+      status: 'downloading',
+      progressPercent: 40,
+      downloadBytesPerSec: 2 * 1024 * 1024,
+      etaSeconds: 300,
+    })
+    expect(getProgressView(live)).toEqual({ value: 40, label: '40 %', tone: 'accent' })
+    expect(getProgressCaption(live)).toBe('↓ 2 MB/s · 5 min')
+  })
+
+  it('descargando sin lectura (API reiniciada, motor sin respuesta o metadatos pendientes): barra sin valor y texto «Descargando», nunca un 0 % inventado', () => {
     const real = torrent({ status: 'downloading', progressPercent: null, sizeBytes: null })
     expect(getProgressView(real)).toEqual({ value: null, label: '—', tone: 'accent' })
     expect(getProgressCaption(real)).toBe('Descargando')

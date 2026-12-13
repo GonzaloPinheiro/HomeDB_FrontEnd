@@ -42,6 +42,9 @@ const WIRE = {
   ownerId: 3,
   createdAt: '2026-12-08T10:00:00Z',
   updatedAt: '2026-12-08T10:00:00Z',
+  progress: null,
+  sizeBytes: null,
+  downloadSpeedBytes: null,
 }
 
 function createWrapper() {
@@ -166,6 +169,25 @@ describe('useTorrents', () => {
     await waitFor(() => expect(result.current.data).toHaveLength(2))
     expect(result.current.data?.[0]).toMatchObject({ id: 1, status: 'queued', category: 'media', sizeBytes: null })
     expect(result.current.data?.[1].status).toBe('error')
+  })
+
+  it('un torrent descargando llega con el progreso en 0-100, el tamaño, la velocidad y la estimación', async () => {
+    const live = { ...WIRE, phase: 2, progress: 0.5, sizeBytes: 1000, downloadSpeedBytes: 10 }
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: envelope({ items: [live], totalCount: 1, page: 1, pageSize: 200, totalPages: 1 }),
+    })
+    const { wrapper } = createWrapper()
+
+    const { result } = renderHook(() => useTorrents(), { wrapper })
+
+    await waitFor(() => expect(result.current.data).toHaveLength(1))
+    expect(result.current.data?.[0]).toMatchObject({
+      status: 'downloading',
+      progressPercent: 50,
+      sizeBytes: 1000,
+      downloadBytesPerSec: 10,
+      etaSeconds: 50,
+    })
   })
 
   it('sondea cada TORRENTS_POLL_MS solo mientras algún torrent está en cola o descargando', async () => {
