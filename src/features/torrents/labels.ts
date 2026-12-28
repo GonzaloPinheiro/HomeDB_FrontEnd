@@ -14,6 +14,7 @@ export const CATEGORY_LABELS: Record<TorrentCategory, string> = {
 
 export const STATUS_LABELS: Record<TorrentStatus, string> = {
   downloading: 'Descargando',
+  moving: 'Moviendo',
   queued: 'En cola',
   downloaded: 'Descargado',
   cancelled: 'Cancelado',

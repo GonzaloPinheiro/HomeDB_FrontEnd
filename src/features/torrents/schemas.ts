@@ -4,7 +4,7 @@ import { wireEnum } from '@/shared/lib/wireEnum'
 
 // CLAUDE.md §5.4 (Torrents): forma REAL de lo que devuelve `api/torrents`, verificada
 // contra `TorrentResponseDto`, `TorrentsController` y los enums `TorrentPhase` y
-// `TorrentType` de la rama `development` del backend (diciembre 2026).
+// `TorrentType` de la rama `main` del backend (diciembre 2026).
 //
 // Es el contrato del cable, no el modelo de la pantalla: `types.ts` (`Torrent`) es lo
 // que pintan los componentes y mezcla datos reales con los que aún son maqueta
@@ -15,7 +15,7 @@ import { wireEnum } from '@/shared/lib/wireEnum'
 // Un valor que el front no conozca falla el parseo: es la red de seguridad ante una
 // fase nueva del backend (§2) en vez de pintarla con un estado inventado.
 
-export type TorrentPhase = 'queued' | 'downloading' | 'downloaded' | 'failed' | 'cancelled'
+export type TorrentPhase = 'queued' | 'downloading' | 'moving' | 'downloaded' | 'failed' | 'cancelled'
 export type TorrentType = 'media'
 
 const PHASE_BY_WIRE = {
@@ -29,6 +29,8 @@ const PHASE_BY_WIRE = {
   Failed: 'failed',
   '5': 'cancelled',
   Cancelled: 'cancelled',
+  '6': 'moving',
+  Moving: 'moving',
 } as const satisfies Record<string, TorrentPhase>
 
 const TYPE_BY_WIRE = {

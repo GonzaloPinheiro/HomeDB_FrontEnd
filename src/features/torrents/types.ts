@@ -11,11 +11,12 @@
 export const TORRENT_CATEGORIES = ['media', 'movies', 'series', 'music', 'books', 'software'] as const
 export type TorrentCategory = (typeof TORRENT_CATEGORIES)[number]
 
-// Estados con origen real (`TorrentPhase` del backend, §5.4): `queued`, `downloading`, `downloaded`,
-// `error` (fase Failed) y `cancelled`. El resto (`paused`, `seeding`, `completed`, `contentDeleted`)
+// Estados con origen real (`TorrentPhase` del backend, §5.4): `queued`, `downloading`, `moving`,
+// `downloaded`, `error` (fase Failed) y `cancelled`. El resto (`paused`, `seeding`, `completed`, `contentDeleted`)
 // son maqueta: el backend no tiene pausa, siembra ni borrado de contenido, y nada los produce.
 export const TORRENT_STATUSES = [
   'downloading',
+  'moving',
   'queued',
   'downloaded',
   'cancelled',

@@ -30,8 +30,8 @@ export const torrentKeys = {
 export const TORRENTS_PAGE_SIZE = 200
 
 /**
- * Cada cuánto se vuelve a pedir la lista mientras algún torrent está en cola o
- * descargando (§7.9). 12 peticiones/min, muy por debajo del limitador global del
+ * Cada cuánto se vuelve a pedir la lista mientras algún torrent está en curso
+ * (cola, descargando o moviendo, §7.9). 12 peticiones/min, muy por debajo del limitador global del
  * backend (§7.4); sin torrents activos no se sondea.
  */
 export const TORRENTS_POLL_MS = 5_000
@@ -115,7 +115,7 @@ export function useDeleteTorrent() {
 }
 
 /**
- * Lista de torrents como los pinta la pantalla. Mientras alguno esté en cola o descargando
+ * Lista de torrents como los pinta la pantalla. Mientras alguno esté en curso
  * se vuelve a pedir cada `TORRENTS_POLL_MS` (§7.9) para ver el cambio de fase; sin torrents
  * en curso no se sondea (el refresco al volver a la ventana sigue activo).
  */

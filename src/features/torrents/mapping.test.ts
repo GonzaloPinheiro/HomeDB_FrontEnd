@@ -32,6 +32,7 @@ describe('toTorrent', () => {
   it.each([
     ['queued', 'queued'],
     ['downloading', 'downloading'],
+    ['moving', 'moving'],
     ['downloaded', 'downloaded'],
     ['failed', 'error'],
     ['cancelled', 'cancelled'],
@@ -88,7 +89,7 @@ describe('toTorrent', () => {
   })
 
   it('cada fase del backend tiene estado (el Record lo obliga en compilación)', () => {
-    expect(Object.keys(STATUS_BY_PHASE).sort()).toEqual(['cancelled', 'downloaded', 'downloading', 'failed', 'queued'])
+    expect(Object.keys(STATUS_BY_PHASE).sort()).toEqual(['cancelled', 'downloaded', 'downloading', 'failed', 'moving', 'queued'])
   })
 })
 

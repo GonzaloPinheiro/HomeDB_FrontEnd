@@ -62,6 +62,12 @@ describe('getProgressView', () => {
     expect(getProgressView(torrent({ status: 'error', progressPercent: 47 }))).toMatchObject({ label: '47 %', tone: 'critical' })
   })
 
+  it('moviendo: la descarga está completa, en acento porque aún hay trabajo, y lo dice el texto', () => {
+    const moving = torrent({ status: 'moving' })
+    expect(getProgressView(moving)).toEqual({ value: 100, label: '100 %', tone: 'accent' })
+    expect(getProgressCaption(moving)).toBe('Moviendo a su destino')
+  })
+
   it('completado: siempre 100 %', () => {
     expect(getProgressView(torrent({ status: 'completed', progressPercent: null }))).toEqual({
       value: 100,
@@ -206,9 +212,11 @@ describe('torrents reales (CLAUDE.md §5.4: progreso, tamaño y velocidad solo c
 })
 
 describe('isActiveStatus / hasActiveTorrents', () => {
-  it('solo la cola y la descarga están en curso', () => {
+  it('en curso: en cola, descargando y moviendo', () => {
     expect(isActiveStatus('queued')).toBe(true)
     expect(isActiveStatus('downloading')).toBe(true)
+    // Moviendo cambia solo (a descargado): hay que seguir sondeando
+    expect(isActiveStatus('moving')).toBe(true)
     for (const status of ['downloaded', 'cancelled', 'error', 'paused', 'seeding', 'completed', 'contentDeleted'] as const) {
       expect(isActiveStatus(status)).toBe(false)
     }
