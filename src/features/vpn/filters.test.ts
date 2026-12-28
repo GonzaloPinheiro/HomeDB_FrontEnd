@@ -6,7 +6,6 @@ import {
   filterByQueryAndOwner,
   filterByStatus,
   hasActiveFilters,
-  normalizeSearch,
   sortDevices,
 } from './filters'
 import type { VpnDevice } from './types'
@@ -36,10 +35,6 @@ const ANTIGUO = device({ name: 'Móvil antiguo', assignedIp: '10.6.0.8', ownerId
 const ALL = [ANA, PORTATIL, TABLET, ANTIGUO]
 
 describe('búsqueda', () => {
-  it('normalizeSearch quita tildes y mayúsculas', () => {
-    expect(normalizeSearch('Móvil de ANA')).toBe('movil de ana')
-  })
-
   it('encuentra por nombre sin importar tildes ni mayúsculas', () => {
     const found = filterByQueryAndOwner(ALL, { query: 'MOVIL', owner: 'all' })
     expect(found).toEqual([ANA, ANTIGUO])

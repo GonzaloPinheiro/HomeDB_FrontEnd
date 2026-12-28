@@ -80,7 +80,7 @@ src/
 │   │                             # reales; el resto, maqueta. schemas.ts (contrato del backend, Zod), types.ts (modelo de
 │   │                             # pantalla), mapping.ts (de uno a otro), labels.ts, actions.ts (acciones por estado y
 │   │                             # cuáles son reales), presentation.ts (lógica pura testeada), layout.ts, useSelectedTorrent.ts
-│   │                             # (torrent abierto en la URL), api.ts (único punto de datos), components/ y mock/ (sin
+│   │                             # (torrent abierto en la URL), listView.ts (buscar, ordenar y agrupar), api.ts (único punto de datos), components/ y mock/ (sin
 │   │                             # uso salvo la insignia: referencia del diseño, se borra al cubrir el backend todo)
 │   ├── account/                 # /me: api.ts (perfil, cambiar contraseña, ajustes), schemas.ts, types.ts — la interfaz
 │   │                             # vive en el modal de ajustes, app/settings/ (§6.20)
@@ -114,7 +114,7 @@ src/
 │   ├── hooks/                     # useAuth, usePermissions, useFileDropZone (soltar/pegar archivos, §6.3),
 │   │                               # usePreventBrowserFileOpen (§11), useDebounce, useDebouncedField (campo de texto con commit retrasado a la URL, §7.10), useUrlFilters (estado de una tabla de Admin en la URL, §7.10), useMediaQuery (decisiones de layout en JS, §6.19),
 │   │                               # useNow ("ahora" estable entre renders, con reloj opcional: cuentas atrás y "hace X"), etc.
-│   ├── lib/                       # formatBytes, formatDate, formatDuration (incluye `formatAgo`, "hace X"), wireEnum (enums numéricos del backend → literales), searchParams (helpers puros de URLSearchParams, §7.10), fileDrop (extraer archivos y carpetas de un DataTransfer), cn(), etc.
+│   ├── lib/                       # formatBytes, formatDate, normalizeSearch (buscar sin tildes: VPN y Torrents), formatDuration (incluye `formatAgo`, "hace X"), wireEnum (enums numéricos del backend → literales), searchParams (helpers puros de URLSearchParams, §7.10), fileDrop (extraer archivos y carpetas de un DataTransfer), cn(), etc.
 │   ├── types/                     # ApiObjResponse<T>, AppModule, tipos cross-feature
 │   └── env.ts                     # validación de variables de entorno con Zod al arrancar
 └── styles/
@@ -648,7 +648,8 @@ El botón "Reintentar" del fallback fuerza un remontaje real del subárbol (vía
 **Detalles de diseño respecto al HTML original (no son bugs):** el idioma de un subtítulo va en un submenú del selector de rol (en el diseño era un select dentro del menú; Radix lleva así el teclado y el foco); los iconos de estado son de lucide, no caracteres Unicode; la línea "N ficheros" de la fila pasó a la cabecera del panel ("Ficheros · 22"); los tamaños salen de `formatBytes` (punto decimal, como en el resto de la app: "4.1 GB"); hay un único botón de acción principal por fila (+ menú) en vez de aparecer tres iconos solo al pasar el ratón por la fila de sembrando, para que el comportamiento sea igual en táctil.
 
 **PENDIENTE y dudas de diseño abiertas:**
-- **Siguen siendo solo visuales** (sin backend, §5.4): todas las acciones salvo cancelar y eliminar, Restablecer/Guardar del panel de ficheros, el buscador de la cabecera, los chips de categoría (el filtro no filtra), Agrupar/Ordenar y las casillas de selección múltiple.
+- **Siguen siendo solo visuales** (sin backend, §5.4): todas las acciones salvo cancelar y eliminar, Restablecer/Guardar del panel de ficheros, los chips de categoría (el filtro no filtra) y las casillas de selección múltiple.
+- **Buscar, ordenar y agrupar** (`listView.ts`, puro): en cliente sobre la lista cargada (el backend no filtra ni ordena). Buscador por nombre sin tildes ni mayúsculas, con debounce; orden «Más recientes» (por defecto), «Más antiguos» o «Nombre» (sin orden por tamaño: solo lo tienen los que están descargando); agrupado por estado por defecto, o sin agrupar. Los grupos siguen `STATUS_GROUP_ORDER` (lo que está en curso o falló, primero). Son estado de la pantalla, no de la URL, y no se guardan. Los contadores de los chips cuentan toda la lista, no el resultado de la búsqueda.
 - **«Reintentar»** (acción principal de un torrent fallido o cancelado) es maqueta: no hay endpoint y el DTO no devuelve el magnet (aunque la entidad lo guarda), así que no se puede reenviar. Con el magnet en el DTO, «reintentar» sería un `POST /torrents/magnet` con él (el backend reutiliza la fila).
 - **Auditoría**: `ADD_TORRENT`, `CANCEL_TORRENT` y `DELETE_TORRENT` aún no están en `AUDIT_ACTIONS`/`ACTION_META` (§5.4, §6.24): la tabla de Auditoría las muestra con su código tal cual.
 - **Verificación del contrato inicial** (diciembre 2026): Chromium real contra un backend simulado en memoria con las reglas reales de `TorrentsService` (28 comprobaciones): estados de la lista sin tamaños ni progreso inventados, los tres errores del formulario (local, 1030, 1031), éxito, Esc sin dejar el cuerpo bloqueado, confirmación de cancelar y de eliminar, ausencia de «Eliminar» en torrents en curso, acción de maqueta que avisa sin llamar al back, 404 por lista obsoleta, panel de ficheros vacío, sondeo (2 peticiones en 11 s con un torrent en curso, 0 en 7 s sin ninguno), estado vacío y móvil oscuro sin desborde ni errores de consola. **No verificado contra el backend real**: solo se ha leído su código (rama `development`).

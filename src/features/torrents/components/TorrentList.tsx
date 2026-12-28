@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import { CircleAlert, Download, Plus } from 'lucide-react'
+import { CircleAlert, Download, Plus, SearchX } from 'lucide-react'
 
 import { toApiError } from '@/shared/api/client'
 import { EmptyState } from '@/shared/components/EmptyState'
@@ -8,20 +8,26 @@ import { SelectCheckbox } from '@/shared/components/SelectCheckbox'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
 
-import { WIDE_ROW_GRID, type ListLayout } from '../layout'
 import type { TorrentActionId } from '../actions'
+import { STATUS_LABELS } from '../labels'
+import { WIDE_ROW_GRID, type ListLayout } from '../layout'
+import type { TorrentGroup } from '../listView'
 import type { Torrent } from '../types'
 import { TorrentListSkeleton } from './TorrentListSkeleton'
 import { TorrentRow } from './TorrentRow'
 
 type TorrentListProps = {
   query: UseQueryResult<Torrent[]>
+  /** Lo que se pinta: la lista ya filtrada, ordenada y agrupada (`listView.ts`). */
+  groups: TorrentGroup[]
   layout: ListLayout
   selectedId: number | null
   onSelect: (id: number) => void
   onAction: (torrent: Torrent, action: TorrentActionId) => void
   /** Abre el modal de añadir desde el estado vacío (§6.9: botón solo si hay algo que hacer). */
   onAdd: () => void
+  /** Quita la búsqueda cuando no coincide nada. */
+  onClearSearch: () => void
   className?: string
 }
 
@@ -47,7 +53,17 @@ function ColumnHeaders() {
 // CLAUDE.md §6.19: tarjeta con la lista de torrents y sus estados de carga, error
 // y vacío (§6.9, §6.10). El error se decide con `data === undefined` y no con
 // `isError` (§7.1): un refetch fallido no debe tapar una lista que ya se tiene.
-export function TorrentList({ query, layout, selectedId, onSelect, onAction, onAdd, className }: TorrentListProps) {
+export function TorrentList({
+  query,
+  groups,
+  layout,
+  selectedId,
+  onSelect,
+  onAction,
+  onAdd,
+  onClearSearch,
+  className,
+}: TorrentListProps) {
   const torrents = query.data
 
   return (
@@ -77,21 +93,44 @@ export function TorrentList({ query, layout, selectedId, onSelect, onAction, onA
             </Button>
           }
         />
+      ) : groups.length === 0 ? (
+        <EmptyState
+          icon={SearchX}
+          title="Sin resultados"
+          description="Ningún torrent coincide con la búsqueda."
+          action={
+            <Button variant="outline" onClick={onClearSearch}>
+              Limpiar filtros
+            </Button>
+          }
+        />
       ) : (
         <>
           {layout === 'wide' && <ColumnHeaders />}
-          <ul className="flex flex-col gap-0.5 pt-1">
-            {torrents.map((torrent) => (
-              <TorrentRow
-                key={torrent.id}
-                torrent={torrent}
-                layout={layout}
-                selected={torrent.id === selectedId}
-                onSelect={onSelect}
-                onAction={onAction}
-              />
-            ))}
-          </ul>
+          {groups.map((group) => {
+            const title = group.status && STATUS_LABELS[group.status]
+            return (
+              <section key={group.status ?? 'all'} aria-label={title ?? 'Torrents'}>
+                {title && (
+                  <h2 className="px-3 pb-1 pt-3 text-xs font-semibold text-text-secondary">
+                    {title} · {group.torrents.length}
+                  </h2>
+                )}
+                <ul className="flex flex-col gap-0.5 pt-1">
+                  {group.torrents.map((torrent) => (
+                    <TorrentRow
+                      key={torrent.id}
+                      torrent={torrent}
+                      layout={layout}
+                      selected={torrent.id === selectedId}
+                      onSelect={onSelect}
+                      onAction={onAction}
+                    />
+                  ))}
+                </ul>
+              </section>
+            )
+          })}
         </>
       )}
     </FloatCard>

@@ -1,3 +1,4 @@
+import type { TorrentGrouping, TorrentSort } from './listView'
 import type { FileRole, TorrentCategory, TorrentStatus } from './types'
 
 // Textos de la feature en un único sitio (CLAUDE.md §6.19), para que ningún
@@ -23,6 +24,17 @@ export const STATUS_LABELS: Record<TorrentStatus, string> = {
   completed: 'Completado',
   error: 'Error',
   contentDeleted: 'Contenido borrado',
+}
+
+export const SORT_LABELS: Record<TorrentSort, string> = {
+  newest: 'Más recientes',
+  oldest: 'Más antiguos',
+  name: 'Nombre',
+}
+
+export const GROUPING_LABELS: Record<TorrentGrouping, string> = {
+  status: 'Estado',
+  none: 'Sin agrupar',
 }
 
 export const FILE_ROLE_LABELS: Record<FileRole, string> = {

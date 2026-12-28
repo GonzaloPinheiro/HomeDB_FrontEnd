@@ -1,3 +1,5 @@
+import { normalizeSearch } from '@/shared/lib/normalizeSearch'
+
 import type { VpnDevice } from './types'
 
 // CLAUDE.md §6.22: búsqueda, filtros y orden de la lista de dispositivos (todo en cliente,
@@ -18,14 +20,6 @@ export const DEFAULT_FILTERS: DeviceFilters = { query: '', status: 'all', owner:
 
 export function hasActiveFilters(filters: DeviceFilters): boolean {
   return filters.query.trim() !== '' || filters.status !== 'all' || filters.owner !== 'all'
-}
-
-/** Minúsculas y sin tildes: "movil" encuentra "Móvil de Ana". */
-export function normalizeSearch(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
 }
 
 /**
