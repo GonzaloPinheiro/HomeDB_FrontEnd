@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
+import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, api } from '@/shared/api/client'
@@ -13,11 +14,14 @@ import {
   TORRENTS_PAGE_SIZE,
   torrentKeys,
   useAddMagnet,
+  useBulkTorrentAction,
   useCancelTorrent,
   useDeleteTorrent,
   useTorrentFiles,
   useTorrents,
 } from './api'
+import { toTorrent } from './mapping'
+import { torrentDtoSchema } from './schemas'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -219,5 +223,44 @@ describe('useTorrentFiles', () => {
 
     await waitFor(() => expect(result.current.data).toEqual([]))
     expect(get).not.toHaveBeenCalled()
+  })
+})
+
+describe('useBulkTorrentAction', () => {
+  const torrent = (id: number, name: string) => toTorrent(torrentDtoSchema.parse({ ...WIRE, id, name }))
+  const BOTH = [torrent(7, 'Uno'), torrent(8, 'Dos')]
+
+  it('cancelar: una petición por torrent, un solo aviso y la lista se refresca', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: envelope({ ...WIRE, phase: 5 }) })
+    const success = vi.spyOn(toast, 'success')
+    const { queryClient, wrapper } = createWrapper()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const { result } = renderHook(() => useBulkTorrentAction('cancel'), { wrapper })
+
+    await act(() => result.current.mutateAsync(BOTH))
+
+    expect(post.mock.calls.map(([url]) => url)).toEqual(['/torrents/7/cancel', '/torrents/8/cancel'])
+    expect(success).toHaveBeenCalledExactlyOnceWith('2 descargas canceladas')
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: torrentKeys.list() })
+  })
+
+  it('eliminar con un fallo: intenta el resto, lo resume en español y dice cuál falló', async () => {
+    const remove = vi
+      .spyOn(api, 'delete')
+      .mockRejectedValueOnce(
+        new ApiError(ApiErrorCodes.TorrentInvalidPhase, 'Esta acción no se puede hacer con el torrent en su estado actual'),
+      )
+      .mockResolvedValueOnce({ data: envelope({ ...WIRE, id: 8 }) })
+    const error = vi.spyOn(toast, 'error')
+    const { wrapper } = createWrapper()
+    const { result } = renderHook(() => useBulkTorrentAction('remove'), { wrapper })
+
+    const outcome = await act(() => result.current.mutateAsync(BOTH))
+
+    expect(remove).toHaveBeenCalledTimes(2)
+    expect(outcome.succeeded.map((item) => item.id)).toEqual([8])
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      '1 torrent eliminado, pero 1 no se pudo eliminar — "Uno": Esta acción no se puede hacer con el torrent en su estado actual',
+    )
   })
 })

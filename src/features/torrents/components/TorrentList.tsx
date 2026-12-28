@@ -4,15 +4,16 @@ import { CircleAlert, Download, Plus, SearchX } from 'lucide-react'
 import { toApiError } from '@/shared/api/client'
 import { EmptyState } from '@/shared/components/EmptyState'
 import { FloatCard } from '@/shared/components/FloatCard'
-import { SelectCheckbox } from '@/shared/components/SelectCheckbox'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
 
 import type { TorrentActionId } from '../actions'
+import type { TorrentBulkAction } from '../api'
 import { STATUS_LABELS } from '../labels'
-import { WIDE_ROW_GRID, type ListLayout } from '../layout'
+import type { ListLayout } from '../layout'
 import type { TorrentGroup } from '../listView'
 import type { Torrent } from '../types'
+import { TorrentListHeader, type TorrentSelectionSummary } from './TorrentListHeader'
 import { TorrentListSkeleton } from './TorrentListSkeleton'
 import { TorrentRow } from './TorrentRow'
 
@@ -28,26 +29,14 @@ type TorrentListProps = {
   onAdd: () => void
   /** Quita la búsqueda cuando no coincide nada. */
   onClearSearch: () => void
+  /** Selección múltiple (§6.19). */
+  selection: TorrentSelectionSummary
+  isChecked: (torrent: Torrent) => boolean
+  onCheck: (torrent: Torrent, modifiers: { shift: boolean }) => void
+  onToggleAll: () => void
+  onClearSelection: () => void
+  onBulkAction: (action: TorrentBulkAction) => void
   className?: string
-}
-
-// Cabecera de columnas: solo en el layout `wide`; en `compact` no hay columnas.
-function ColumnHeaders() {
-  return (
-    <div
-      className={cn(
-        WIDE_ROW_GRID,
-        'border-b border-border-light px-3 pb-2 text-xs font-medium uppercase tracking-wide text-text-muted',
-      )}
-    >
-      {/* PENDIENTE (CLAUDE.md §6.19): "seleccionar todo" es solo visual, como las casillas de fila */}
-      <SelectCheckbox checked={false} onToggle={() => undefined} label="Seleccionar todos los torrents" />
-      <span>Nombre</span>
-      <span>Estado</span>
-      <span>Progreso</span>
-      <span className="text-right">Acciones</span>
-    </div>
-  )
 }
 
 // CLAUDE.md §6.19: tarjeta con la lista de torrents y sus estados de carga, error
@@ -62,6 +51,12 @@ export function TorrentList({
   onAction,
   onAdd,
   onClearSearch,
+  selection,
+  isChecked,
+  onCheck,
+  onToggleAll,
+  onClearSelection,
+  onBulkAction,
   className,
 }: TorrentListProps) {
   const torrents = query.data
@@ -106,7 +101,13 @@ export function TorrentList({
         />
       ) : (
         <>
-          {layout === 'wide' && <ColumnHeaders />}
+          <TorrentListHeader
+            layout={layout}
+            selection={selection}
+            onToggleAll={onToggleAll}
+            onClear={onClearSelection}
+            onBulkAction={onBulkAction}
+          />
           {groups.map((group) => {
             const title = group.status && STATUS_LABELS[group.status]
             return (
@@ -123,6 +124,8 @@ export function TorrentList({
                       torrent={torrent}
                       layout={layout}
                       selected={torrent.id === selectedId}
+                      checked={isChecked(torrent)}
+                      onCheck={onCheck}
                       onSelect={onSelect}
                       onAction={onAction}
                     />

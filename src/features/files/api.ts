@@ -2,9 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
 import { api, readBlobErrorBody, toApiError, unwrap } from '@/shared/api/client'
+import { BULK_CONCURRENCY, describeBulkOutcome, runBulk } from '@/shared/lib/bulk'
 import type { ApiObjResponse } from '@/shared/types/api'
 
-import { BULK_CONCURRENCY, describeBulkOutcome, runBulk } from './bulk'
 import {
   deleteFileResponseSchema,
   deleteFolderResponseSchema,

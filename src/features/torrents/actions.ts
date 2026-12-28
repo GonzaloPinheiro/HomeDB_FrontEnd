@@ -163,6 +163,12 @@ export type TorrentActionSet = {
   destructive: TorrentAction[]
 }
 
+/** Si la matriz ofrece esa acción en ese estado, esté en la fila o en el menú (selección múltiple). */
+export function canPerform(status: TorrentStatus, action: TorrentActionId): boolean {
+  const { primary, secondary, destructive } = BY_STATUS[status]
+  return primary === action || secondary.includes(action) || destructive.includes(action) || ALWAYS.includes(action)
+}
+
 export function getTorrentActions(status: TorrentStatus): TorrentActionSet {
   const entry = BY_STATUS[status]
   return {

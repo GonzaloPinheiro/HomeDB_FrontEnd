@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { getTorrentActions, IMPLEMENTED_ACTIONS } from './actions'
+import { canPerform, getTorrentActions, IMPLEMENTED_ACTIONS } from './actions'
 import { REAL_STATUSES } from './mapping'
 import { isActiveStatus } from './presentation'
 import { TORRENT_STATUSES } from './types'
@@ -68,6 +68,12 @@ describe('acciones reales y las fases del backend', () => {
 
   it('los seis estados reales son los que produce el backend', () => {
     expect([...REAL_STATUSES].sort()).toEqual(['cancelled', 'downloaded', 'downloading', 'error', 'moving', 'queued'])
+  })
+
+  it.each(TORRENT_STATUSES)('%s: canPerform coincide con lo que se pinta en la fila y el menú', (status) => {
+    for (const action of ['cancel', 'remove', 'copyMagnet', 'retry', 'deleteContent'] as const) {
+      expect(canPerform(status, action)).toBe(idsOf(status).includes(action))
+    }
   })
 
   it('solo cancelar y eliminar están conectadas al backend', () => {

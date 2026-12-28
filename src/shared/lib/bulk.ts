@@ -1,5 +1,5 @@
-// CLAUDE.md §6.3: operaciones por lote del explorador (eliminar / mover varios).
-// No hay endpoints por lote en el backend: cada elemento es su propia petición.
+// CLAUDE.md §6.3: operaciones por lote (eliminar o mover archivos; cancelar o eliminar
+// torrents, §6.19). No hay endpoints por lote en el backend: cada elemento es su propia petición.
 // Lógica pura (sin axios ni React) para testearla directamente (§9).
 
 /** Peticiones simultáneas. Pocas a propósito: el rate limit es global y compartido con la cola de subidas (§7.4). */
