@@ -1,4 +1,4 @@
-import { Trash2, X } from 'lucide-react'
+import { Ban, Trash2, X } from 'lucide-react'
 
 import { SelectCheckbox } from '@/shared/components/SelectCheckbox'
 import { Button } from '@/shared/components/ui/button'
@@ -39,28 +39,32 @@ export function TorrentListHeader({ layout, selection, onToggleAll, onClear, onB
   )
 
   if (count > 0) {
+    // En `compact` la lista es estrecha (móvil, o con el panel al lado): botones de solo icono y número
+    const labelClass = layout === 'compact' ? 'sr-only' : undefined
     return (
-      <div className={cn(ROW, 'flex items-center gap-3')}>
+      <div className={cn(ROW, 'flex items-center gap-2')}>
         {checkbox}
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary" role="status">
-          {count} {count === 1 ? 'seleccionado' : 'seleccionados'}
+          {count}
+          <span className="sr-only sm:not-sr-only"> {count === 1 ? 'seleccionado' : 'seleccionados'}</span>
         </span>
         <div className="flex shrink-0 items-center gap-1">
           {cancellable > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => onBulkAction('cancel')}>
-              <X />
-              <span className="sr-only sm:not-sr-only">Cancelar descargas</span>({cancellable})
+            <Button variant="ghost" size="sm" title="Cancelar descargas" onClick={() => onBulkAction('cancel')}>
+              {/* `Ban` y no la X de la fila: aquí al lado está la X de quitar la selección */}
+              <Ban />
+              <span className={labelClass}>Cancelar descargas</span>({cancellable})
             </Button>
           )}
           {removable > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => onBulkAction('remove')}>
+            <Button variant="ghost" size="sm" title="Eliminar" onClick={() => onBulkAction('remove')}>
               <Trash2 />
-              <span className="sr-only sm:not-sr-only">Eliminar</span>({removable})
+              <span className={labelClass}>Eliminar</span>({removable})
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={onClear}>
-            <span className="sr-only sm:not-sr-only">Quitar selección</span>
-            <X className="sm:hidden" />
+          <Button variant="outline" size="sm" title="Quitar selección" onClick={onClear}>
+            <span className={labelClass}>Quitar selección</span>
+            {layout === 'compact' && <X />}
           </Button>
         </div>
       </div>

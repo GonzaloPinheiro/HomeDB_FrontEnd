@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useDebounce } from '@/shared/hooks/useDebounce'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
@@ -76,16 +76,20 @@ export function TorrentsLibrary() {
     }
   }, [selectedIdForFocus])
 
-  // Esc cierra el panel, salvo que lo haya consumido un menú o diálogo abierto
-  // (Radix cancela el evento al cerrarse: `defaultPrevented`)
-  const handleKeyDown = (event: KeyboardEvent) => {
-    // En el buscador, Esc borra lo escrito: no cierra además el panel
-    if (event.target instanceof HTMLInputElement) return
-    if (event.key !== 'Escape' || event.defaultPrevented) return
-    // Primero se suelta la selección y, sin ella, se cierra el panel
-    if (selection.count > 0) selection.clear()
-    else if (panelOpen) clear()
-  }
+  // Esc suelta la selección y, sin ella, cierra el panel. Se escucha en `document` y no en la
+  // pantalla: al cerrar un modal el foco se queda en <body>. Un menú o diálogo abierto consume el
+  // evento antes (Radix lo cancela: `defaultPrevented`).
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      // En el buscador, Esc borra lo escrito: no hace nada más
+      if (event.target instanceof HTMLInputElement) return
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (selection.count > 0) selection.clear()
+      else if (panelOpen) clear()
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  })
 
   const data = torrents.data
 
@@ -100,10 +104,7 @@ export function TorrentsLibrary() {
   }
 
   return (
-    <div
-      onKeyDown={handleKeyDown}
-      className="flex min-h-full flex-col gap-[22px] px-4 py-6 sm:px-8 sm:py-[26px]"
-    >
+    <div className="flex min-h-full flex-col gap-[22px] px-4 py-6 sm:px-8 sm:py-[26px]">
       <div className={cn('flex flex-col gap-[22px]', replacesList && 'hidden')}>
         <TorrentsHeader search={search} onSearchChange={setSearch} onAdd={() => setModal({ type: 'add' })} />
         <TorrentsToolbar
