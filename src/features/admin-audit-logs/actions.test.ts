@@ -53,6 +53,18 @@ describe('actionSeverity / SENSITIVE_ACTIONS', () => {
   })
 })
 
+describe('acciones de torrents', () => {
+  it.each([
+    ['ADD_TORRENT', 'Torrent añadido'],
+    ['CANCEL_TORRENT', 'Torrent cancelado'],
+    ['DELETE_TORRENT', 'Torrent eliminado'],
+  ])('%s: «%s», en su categoría y sin color', (action, label) => {
+    expect(actionLabel(action)).toBe(label)
+    expect(actionCategory(action)).toBe('torrents')
+    expect(actionSeverity(action)).toBe('normal')
+  })
+})
+
 describe('actionBadgeClass', () => {
   it('cada gravedad lleva su pastilla con fondo propio', () => {
     expect(actionBadgeClass('sensitive')).toContain('warning-bg')

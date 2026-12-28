@@ -1,4 +1,4 @@
-import { File, Folder, LogIn, UserCog, type LucideIcon } from 'lucide-react'
+import { Download, File, Folder, LogIn, UserCog, type LucideIcon } from 'lucide-react'
 
 import { cn } from '@/shared/lib/utils'
 
@@ -15,6 +15,8 @@ const CATEGORY_ICON: Record<ActionCategory, LucideIcon> = {
   account: UserCog,
   files: File,
   folders: Folder,
+  // El mismo icono que la entrada «Torrents» del sidebar
+  torrents: Download,
 }
 
 const BASE_CLASS =

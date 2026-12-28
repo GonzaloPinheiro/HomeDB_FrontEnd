@@ -33,7 +33,7 @@ export type AuditLogsPage = z.infer<typeof auditLogsPageSchema>
 
 /**
  * Valores reales de `Action` — verificados contra
- * HomeDB.Domain.Common.AuditLogActions.cs (julio 2026, auditoría de Fase 5).
+ * HomeDB.Domain.Common.AuditLogActions.cs (julio 2026; las de torrents, diciembre 2026).
  * Clase con const strings, no un enum — lista cerrada, sí es seguro ofrecerla
  * como opciones fijas de un select (a diferencia de ResourceType, ver abajo).
  */
@@ -51,6 +51,9 @@ export const AUDIT_ACTIONS = [
   'DELETE_FOLDER',
   'DELETE_USER',
   'UPDATE_PROFILE',
+  'ADD_TORRENT',
+  'CANCEL_TORRENT',
+  'DELETE_TORRENT',
 ] as const
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
@@ -60,14 +63,14 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number]
  * `.Contains()` (substring) en el repositorio, no comparación exacta. No
  * existe una clase de constantes equivalente a AuditLogActions para este
  * campo. En la práctica, cada punto de escritura del backend lo rellena con
- * `nameof(FileItem)`, `nameof(FolderItem)`, `nameof(User)`, o `null`
- * (ChangePassword) — son los únicos 3 valores que se producen hoy, verificado
- * grepando cada llamada a _auditService.LogAsync en el backend. Se ofrecen
+ * `nameof(FileItem)`, `nameof(FolderItem)`, `nameof(User)`, `nameof(Torrent)`,
+ * o `null` (ChangePassword) — son los únicos 4 valores que se producen hoy,
+ * verificado grepando las llamadas a _auditService.LogAsync en el backend. Se ofrecen
  * como opciones de select por conveniencia (decisión propia, no una garantía
  * de contrato cerrado) — si el backend añade un tipo de recurso nuevo, esta
  * lista queda desactualizada hasta tocarla a mano (ver informe de Fase 5).
  */
-export const AUDIT_RESOURCE_TYPES = ['FileItem', 'FolderItem', 'User'] as const
+export const AUDIT_RESOURCE_TYPES = ['FileItem', 'FolderItem', 'User', 'Torrent'] as const
 
 // GET /admin/users (para sugerir usuarios en el filtro, §6.24): solo se leen id y nombre. El DTO real
 // (UserSummaryDto, `shared/types/user`) trae más campos; `pick` evita que un cambio en los que aquí no se
