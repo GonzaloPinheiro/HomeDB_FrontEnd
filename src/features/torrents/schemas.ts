@@ -4,18 +4,17 @@ import { wireEnum } from '@/shared/lib/wireEnum'
 
 // CLAUDE.md §5.4 (Torrents): forma REAL de lo que devuelve `api/torrents`, verificada
 // contra `TorrentResponseDto`, `TorrentsController` y los enums `TorrentPhase` y
-// `TorrentType` de la rama `main` del backend (diciembre 2026).
+// `TorrentType` de la rama `development` del backend (enero 2027, commit a6885e8).
 //
 // Es el contrato del cable, no el modelo de la pantalla: `types.ts` (`Torrent`) es lo
-// que pintan los componentes y mezcla datos reales con los que aún son maqueta
-// (§6.19). Mantenerlos separados evita que un campo de ejemplo parezca del backend.
+// que pintan los componentes (§6.19).
 //
 // `phase` y `type` llegan como NÚMERO (el backend no registra `JsonStringEnumConverter`,
 // §5.4) y `wireEnum` los normaliza a literales; acepta también el nombre como string.
 // Un valor que el front no conozca falla el parseo: es la red de seguridad ante una
 // fase nueva del backend (§2) en vez de pintarla con un estado inventado.
 
-export type TorrentPhase = 'queued' | 'downloading' | 'moving' | 'downloaded' | 'failed' | 'cancelled'
+export type TorrentPhase = 'queued' | 'downloading' | 'moving' | 'downloaded' | 'organized' | 'failed' | 'cancelled'
 export type TorrentType = 'media'
 
 const PHASE_BY_WIRE = {
@@ -31,6 +30,8 @@ const PHASE_BY_WIRE = {
   Cancelled: 'cancelled',
   '6': 'moving',
   Moving: 'moving',
+  '7': 'organized',
+  Organized: 'organized',
 } as const satisfies Record<string, TorrentPhase>
 
 const TYPE_BY_WIRE = {
@@ -65,6 +66,9 @@ export const torrentDtoSchema = z.object({
   sizeBytes: z.number().nullable().default(null),
   /** Bytes por segundo, instantáneo (no una media). */
   downloadSpeedBytes: z.number().nullable().default(null),
+  // Mismo `default(null)` y mismo motivo: un backend sin el commit que lo añade no lo envía
+  /** Carpeta donde se organizó («series/Dark (2017)»), relativa a la ubicación. Si fueron varias, la última. */
+  organizedPath: z.string().nullable().default(null),
 })
 export type TorrentDto = z.infer<typeof torrentDtoSchema>
 
@@ -76,6 +80,53 @@ export const torrentPageSchema = z.object({
   totalPages: z.number(),
 })
 export type TorrentPage = z.infer<typeof torrentPageSchema>
+
+// ---- Archivos de un torrent terminado (organizador de medios) ------------
+
+/** `extra` = vídeo cuyo nombre es de muestra o tráiler; `other` no se puede organizar, solo borrar. */
+export type MediaFileKind = 'video' | 'subtitle' | 'extra' | 'other'
+
+const KIND_BY_WIRE = {
+  '1': 'video',
+  Video: 'video',
+  '2': 'subtitle',
+  Subtitle: 'subtitle',
+  '3': 'extra',
+  Extra: 'extra',
+  '4': 'other',
+  Other: 'other',
+} as const satisfies Record<string, MediaFileKind>
+
+// `GET /torrents/{id}/files`
+export const torrentFileSchema = z.object({
+  /** Relativa a la descarga y con «/». Identifica al archivo: se devuelve tal cual al organizar. */
+  path: z.string(),
+  sizeBytes: z.number(),
+  kind: wireEnum<MediaFileKind>(KIND_BY_WIRE),
+  // Sugerencia del backend a partir del nombre («S01E02»); el usuario puede cambiarla
+  season: z.number().nullable(),
+  episode: z.number().nullable(),
+  episodeEnd: z.number().nullable(),
+})
+export type TorrentFile = z.infer<typeof torrentFileSchema>
+
+// `GET /media/series`: las que ya tienen carpeta en la ubicación de medios
+export const seriesSchema = z.object({
+  title: z.string(),
+  year: z.number(),
+  tmdbId: z.number().nullable(),
+})
+export type Series = z.infer<typeof seriesSchema>
+
+// `POST /torrents/{id}/organize/preview`
+export const organizeMoveSchema = z.object({
+  from: z.string(),
+  /** Relativa a la ubicación de medios. */
+  to: z.string(),
+  /** El destino ya está ocupado: así no se podría organizar (1036). */
+  exists: z.boolean(),
+})
+export type OrganizeMove = z.infer<typeof organizeMoveSchema>
 
 // ---- Formulario «Añadir torrent» ----------------------------------------
 

@@ -1,30 +1,36 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import { api, toApiError, unwrap } from '@/shared/api/client'
 import { describeBulkOutcome, runBulk } from '@/shared/lib/bulk'
 import type { ApiObjResponse } from '@/shared/types/api'
 
 import { toTorrent } from './mapping'
+import { describeOrganized, type OrganizeRequest } from './organize'
 import { hasActiveTorrents } from './presentation'
-import { torrentDtoSchema, torrentPageSchema, type TorrentDto, type TorrentPage } from './schemas'
-import type { Torrent, TorrentFile } from './types'
+import {
+  organizeMoveSchema,
+  seriesSchema,
+  torrentDtoSchema,
+  torrentFileSchema,
+  torrentPageSchema,
+  type TorrentDto,
+  type TorrentPage,
+} from './schemas'
+import type { Torrent } from './types'
 
 // CLAUDE.md §6.19, §7.1: único punto de acceso a datos de Torrents — los
 // componentes solo conocen estos hooks.
 //
-// Estado de la integración (diciembre 2026): el backend tiene añadir magnet, listar,
-// cancelar y borrar (§5.4) y esos cuatro caminos son reales. `useTorrents` convierte el
-// DTO del backend al modelo de pantalla (`mapping.ts`), que deja a `null` lo que el
-// backend aún no da (progreso, tamaño, ficheros…).
-// PENDIENTE (CLAUDE.md §6.19): `useTorrentFiles` no tiene endpoint (§5.4) y devuelve
-// siempre una lista vacía; cuando exista, sustituir su `queryFn`, añadir sus schemas y
-// borrar `mock/` y el `<MockBadge />` de `TorrentsHeader`.
+// Todo es real (§5.4). `useTorrents` convierte el DTO del backend al modelo de pantalla
+// (`mapping.ts`).
 
 export const torrentKeys = {
   all: ['torrents'] as const,
   list: () => [...torrentKeys.all, 'list'] as const,
   files: (torrentId: number) => [...torrentKeys.all, 'files', torrentId] as const,
+  series: () => [...torrentKeys.all, 'series'] as const,
 }
 
 /** Máximo que admite el backend por página (`GetTorrentsRequestDto`, `[Range(1, 200)]`). */
@@ -171,13 +177,82 @@ export function useTorrents() {
 }
 
 /**
- * PENDIENTE (CLAUDE.md §5.4): el backend no expone los ficheros de un torrent, así que no hay
- * nada que pedir: lista vacía y el panel dice «Sin ficheros todavía». No se usa el mock: sus ids
- * (1-7) coincidirían con los de torrents reales y enseñarían ficheros de otro torrent.
+ * GET /torrents/{id}/files. `enabled`: solo con el torrent terminado; antes el backend responde
+ * 409 (§5.4). Sin organizar y sin archivos en el disco da 1035, no una lista vacía.
  */
-export function useTorrentFiles(torrentId: number) {
+export function useTorrentFiles(torrentId: number, enabled: boolean) {
   return useQuery({
     queryKey: torrentKeys.files(torrentId),
-    queryFn: async (): Promise<TorrentFile[]> => [],
+    queryFn: async () => {
+      const response = await api.get<ApiObjResponse<unknown>>(`/torrents/${torrentId}/files`)
+      return z.array(torrentFileSchema).parse(unwrap(response.data))
+    },
+    enabled,
+  })
+}
+
+/** GET /media/series — las series que ya existen, para añadirles capítulos sin crear otra carpeta. */
+export function useSeries(enabled: boolean) {
+  return useQuery({
+    queryKey: torrentKeys.series(),
+    queryFn: async () => {
+      const response = await api.get<ApiObjResponse<unknown>>('/media/series')
+      return z.array(seriesSchema).parse(unwrap(response.data))
+    },
+    enabled,
+  })
+}
+
+type OrganizeVariables = { torrentId: number; request: OrganizeRequest }
+
+/** POST /torrents/{id}/organize/preview — adónde iría cada archivo. No toca nada. */
+export function usePreviewOrganize() {
+  return useMutation({
+    mutationFn: async ({ torrentId, request }: OrganizeVariables) => {
+      const response = await api.post<ApiObjResponse<unknown>>(`/torrents/${torrentId}/organize/preview`, request)
+      return z.array(organizeMoveSchema).parse(unwrap(response.data))
+    },
+    onError: toastError,
+  })
+}
+
+/**
+ * POST /torrents/{id}/organize — mueve y, si todo ha ido bien, borra lo pedido. El aviso de éxito va
+ * aquí y no en el componente: al cambiar los archivos el formulario se vuelve a montar y se perdería.
+ */
+export function useOrganizeTorrent() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ torrentId, request }: OrganizeVariables) => {
+      const response = await api.post<ApiObjResponse<unknown>>(`/torrents/${torrentId}/organize`, request)
+      unwrap(response.data)
+    },
+    onSuccess: (_data, { request }) => {
+      toast.success(describeOrganized(request))
+    },
+    onError: toastError,
+    // También al fallar: si lo que falla es el borrado, los archivos ya se han movido (§5.4). Se
+    // devuelve la promesa para que el botón siga deshabilitado hasta tener los archivos al día.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: torrentKeys.all }),
+  })
+}
+
+/**
+ * DELETE /torrents/{id}/files — borra del disco TODO lo que queda de la descarga (no lo ya
+ * organizado, ni el torrent de la lista). `count` solo es para el aviso.
+ */
+export function useDeleteTorrentFiles() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ torrentId }: { torrentId: number; count: number }) => {
+      const response = await api.delete<ApiObjResponse<unknown>>(`/torrents/${torrentId}/files`)
+      unwrap(response.data)
+    },
+    onSuccess: (_data, { count }) => {
+      if (count === 0) toast.success('Marcado como organizado')
+      else toast.success(count === 1 ? '1 archivo borrado' : `${count} archivos borrados`)
+    },
+    onError: toastError,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: torrentKeys.all }),
   })
 }

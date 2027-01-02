@@ -54,6 +54,8 @@ export const AUDIT_ACTIONS = [
   'ADD_TORRENT',
   'CANCEL_TORRENT',
   'DELETE_TORRENT',
+  'ORGANIZE_MEDIA',
+  'DELETE_TORRENT_FILES',
 ] as const
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 

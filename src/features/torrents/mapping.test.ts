@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { estimateEtaSeconds, REAL_STATUSES, STATUS_BY_PHASE, toTorrent } from './mapping'
+import { estimateEtaSeconds, toTorrent } from './mapping'
 import type { TorrentDto, TorrentPhase } from './schemas'
 
 const DTO: TorrentDto = {
@@ -17,6 +17,7 @@ const DTO: TorrentDto = {
   progress: null,
   sizeBytes: null,
   downloadSpeedBytes: null,
+  organizedPath: null,
 }
 
 // Lectura en vivo de un torrent descargando: 40 % de 1 000 MB a 2 MB/s
@@ -34,25 +35,21 @@ describe('toTorrent', () => {
     ['downloading', 'downloading'],
     ['moving', 'moving'],
     ['downloaded', 'downloaded'],
+    ['organized', 'organized'],
     ['failed', 'error'],
     ['cancelled', 'cancelled'],
   ] as Array<[TorrentPhase, string]>)('la fase %s se pinta como %s', (phase, status) => {
     expect(toTorrent({ ...DTO, phase }).status).toBe(status)
   })
 
-  it('«descargado» no es «completado»: completed es siembra finalizada y el backend no siembra', () => {
-    expect(toTorrent({ ...DTO, phase: 'downloaded' }).status).not.toBe('completed')
-    expect(REAL_STATUSES).not.toContain('completed')
-  })
-
-  it('copia lo que el backend da: id, nombre, fecha de alta y motivo del fallo', () => {
-    const torrent = toTorrent({ ...DTO, phase: 'failed', errorMessage: 'No space left' })
+  it('copia lo que el backend da: id, nombre, fecha de alta, motivo del fallo y carpeta', () => {
+    const torrent = toTorrent({ ...DTO, phase: 'failed', errorMessage: 'No space left', organizedPath: 'peliculas/Alien (1979)' })
     expect(torrent).toMatchObject({
       id: 7,
       name: 'Ejemplo',
-      category: 'media',
       addedAt: '2026-12-08T10:00:00Z',
       errorMessage: 'No space left',
+      organizedPath: 'peliculas/Alien (1979)',
     })
   })
 
@@ -75,21 +72,6 @@ describe('toTorrent', () => {
 
   it('un 0 real es un dato: descargando a 0 % sigue siendo 0 %, no ausencia', () => {
     expect(toTorrent({ ...LIVE, progress: 0 }).progressPercent).toBe(0)
-  })
-
-  it('lo que el backend aún no expone queda a null, sin valores de relleno', () => {
-    expect(toTorrent(DTO)).toMatchObject({
-      fileCount: null,
-      queuePosition: null,
-      pausedAt: null,
-      ratio: null,
-      ratioTarget: null,
-      pendingImport: null,
-    })
-  })
-
-  it('cada fase del backend tiene estado (el Record lo obliga en compilación)', () => {
-    expect(Object.keys(STATUS_BY_PHASE).sort()).toEqual(['cancelled', 'downloaded', 'downloading', 'failed', 'moving', 'queued'])
   })
 })
 

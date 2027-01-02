@@ -28,10 +28,13 @@ const ACTION_META: Record<AuditAction, ActionMeta> = {
   CHANGE_FOLDER_NAME: { label: 'Carpeta renombrada', category: 'folders', severity: 'normal' },
   CHANGE_PARENT_FOLDER: { label: 'Carpeta movida', category: 'folders', severity: 'normal' },
   DELETE_FOLDER: { label: 'Carpeta eliminada', category: 'folders', severity: 'normal' },
-  // Ninguna es sensible: eliminar un torrent solo quita el registro, no los archivos (§5.4)
+  // DELETE_TORRENT solo quita el registro, no los archivos (§5.4)
   ADD_TORRENT: { label: 'Torrent añadido', category: 'torrents', severity: 'normal' },
   CANCEL_TORRENT: { label: 'Torrent cancelado', category: 'torrents', severity: 'normal' },
   DELETE_TORRENT: { label: 'Torrent eliminado', category: 'torrents', severity: 'normal' },
+  ORGANIZE_MEDIA: { label: 'Torrent organizado', category: 'torrents', severity: 'normal' },
+  // Normal, como borrar un archivo o una carpeta: es lo habitual al limpiar una descarga
+  DELETE_TORRENT_FILES: { label: 'Archivos de torrent borrados', category: 'torrents', severity: 'normal' },
 }
 
 // `Object.hasOwn` y no `in`: una acción llamada "toString" no debe colarse como conocida

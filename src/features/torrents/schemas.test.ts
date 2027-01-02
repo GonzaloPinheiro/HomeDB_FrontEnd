@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { MAGNET_MAX_LENGTH, magnetFormSchema, torrentDtoSchema, torrentPageSchema } from './schemas'
+import { MAGNET_MAX_LENGTH, magnetFormSchema, torrentDtoSchema, torrentFileSchema, torrentPageSchema } from './schemas'
 
 // Forma real de `TorrentResponseDto` (CLAUDE.md §5.4): camelCase y enums como número
 const WIRE = {
@@ -45,6 +45,11 @@ describe('torrentDtoSchema', () => {
     expect(torrentDtoSchema.parse(legacy)).toMatchObject({ progress: null, sizeBytes: null, downloadSpeedBytes: null })
   })
 
+  it('organizedPath: la carpeta donde se organizó, o null también si el backend aún no lo envía', () => {
+    expect(torrentDtoSchema.parse({ ...WIRE, organizedPath: 'series/Dark (2017)' }).organizedPath).toBe('series/Dark (2017)')
+    expect(torrentDtoSchema.parse(WIRE).organizedPath).toBeNull()
+  })
+
   it.each([
     [1, 'queued'],
     [2, 'downloading'],
@@ -52,6 +57,7 @@ describe('torrentDtoSchema', () => {
     [4, 'failed'],
     [5, 'cancelled'],
     [6, 'moving'],
+    [7, 'organized'],
   ] as const)('fase %i es %s', (wire, expected) => {
     expect(torrentDtoSchema.parse({ ...WIRE, phase: wire }).phase).toBe(expected)
   })
@@ -64,7 +70,7 @@ describe('torrentDtoSchema', () => {
   })
 
   it('una fase que el front no conoce falla el parseo en vez de pintarse con un estado inventado', () => {
-    expect(() => torrentDtoSchema.parse({ ...WIRE, phase: 7 })).toThrow()
+    expect(() => torrentDtoSchema.parse({ ...WIRE, phase: 99 })).toThrow()
     expect(() => torrentDtoSchema.parse({ ...WIRE, type: 2 })).toThrow()
   })
 
@@ -100,6 +106,23 @@ describe('torrentPageSchema', () => {
     expect(torrentPageSchema.parse({ items: [], totalCount: 0, page: 1, pageSize: 200, totalPages: 0 }).items).toEqual(
       [],
     )
+  })
+})
+
+describe('torrentFileSchema', () => {
+  const FILE = { path: 'Subs/e01.srt', sizeBytes: 10, kind: 2, season: 1, episode: 1, episodeEnd: null }
+
+  it.each([
+    [1, 'video'],
+    [2, 'subtitle'],
+    [3, 'extra'],
+    [4, 'other'],
+  ] as const)('kind %i es %s', (wire, kind) => {
+    expect(torrentFileSchema.parse({ ...FILE, kind: wire }).kind).toBe(kind)
+  })
+
+  it('sin sugerencia de capítulo llegan nulls', () => {
+    expect(torrentFileSchema.parse({ ...FILE, season: null, episode: null })).toMatchObject({ season: null, episode: null })
   })
 })
 

@@ -12,7 +12,7 @@ export function parseTorrentId(raw: string | null): number | null {
 
 // CLAUDE.md §6.19/§7.10: el torrent abierto vive en la URL (`?torrent=<id>`), no
 // en estado de componente — sobrevive a un refresco, se puede compartir y, sobre
-// todo en móvil (donde el panel de ficheros sustituye a la lista), el botón
+// todo en móvil (donde el panel de archivos sustituye a la lista), el botón
 // «atrás» del navegador lo cierra en vez de sacar al usuario de la pantalla.
 // Abrir el primero añade una entrada al historial; cambiar de torrent o cerrar la
 // sustituyen, para que «atrás» no recorra cada fila que se ha mirado.
