@@ -7,8 +7,7 @@ import { wireEnum } from '@/shared/lib/wireEnum'
 // `TorrentType` de la rama `development` del backend (enero 2027, commit a6885e8).
 //
 // Es el contrato del cable, no el modelo de la pantalla: `types.ts` (`Torrent`) es lo
-// que pintan los componentes y mezcla datos reales con los que aún son maqueta
-// (§6.19). Mantenerlos separados evita que un campo de ejemplo parezca del backend.
+// que pintan los componentes (§6.19).
 //
 // `phase` y `type` llegan como NÚMERO (el backend no registra `JsonStringEnumConverter`,
 // §5.4) y `wireEnum` los normaliza a literales; acepta también el nombre como string.
@@ -81,6 +80,35 @@ export const torrentPageSchema = z.object({
   totalPages: z.number(),
 })
 export type TorrentPage = z.infer<typeof torrentPageSchema>
+
+// ---- Archivos de un torrent terminado (organizador de medios) ------------
+
+/** `extra` = vídeo cuyo nombre es de muestra o tráiler; `other` no se puede organizar, solo borrar. */
+export type MediaFileKind = 'video' | 'subtitle' | 'extra' | 'other'
+
+const KIND_BY_WIRE = {
+  '1': 'video',
+  Video: 'video',
+  '2': 'subtitle',
+  Subtitle: 'subtitle',
+  '3': 'extra',
+  Extra: 'extra',
+  '4': 'other',
+  Other: 'other',
+} as const satisfies Record<string, MediaFileKind>
+
+// `GET /torrents/{id}/files`
+export const torrentFileSchema = z.object({
+  /** Relativa a la descarga y con «/». Identifica al archivo: se devuelve tal cual al organizar. */
+  path: z.string(),
+  sizeBytes: z.number(),
+  kind: wireEnum<MediaFileKind>(KIND_BY_WIRE),
+  // Sugerencia del backend a partir del nombre («S01E02»); el usuario puede cambiarla
+  season: z.number().nullable(),
+  episode: z.number().nullable(),
+  episodeEnd: z.number().nullable(),
+})
+export type TorrentFile = z.infer<typeof torrentFileSchema>
 
 // ---- Formulario «Añadir torrent» ----------------------------------------
 

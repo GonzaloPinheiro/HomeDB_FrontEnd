@@ -1,4 +1,4 @@
-import { ArrowLeft, CircleAlert, FileQuestion, X } from 'lucide-react'
+import { ArrowLeft, CircleAlert, FolderCheck, Hourglass, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 
 import { toApiError } from '@/shared/api/client'
@@ -6,11 +6,10 @@ import { EmptyState } from '@/shared/components/EmptyState'
 import { FloatCard } from '@/shared/components/FloatCard'
 import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
-import { formatBytes } from '@/shared/lib/formatBytes'
 
 import { useTorrentFiles } from '../api'
 import { FILES_PANEL_ID } from '../layout'
-import { getDownloadSelection } from '../presentation'
+import { isActiveStatus, isFinishedStatus } from '../presentation'
 import type { Torrent } from '../types'
 import { TorrentFileRow } from './TorrentFileRow'
 
@@ -23,29 +22,85 @@ type TorrentFilesPanelProps = {
 
 function FilesSkeleton() {
   return (
-    <div className="flex flex-col gap-1" aria-hidden>
+    <div className="flex flex-col gap-1 px-4 pb-4" aria-hidden>
       {Array.from({ length: 5 }).map((_, index) => (
-        <div key={index} className="flex items-center gap-3 px-3 py-2">
+        <div key={index} className="flex items-center gap-3 py-2">
           <Skeleton className="h-4 w-4 shrink-0" />
           <div className="flex flex-1 flex-col gap-1.5">
             <Skeleton className="h-4 w-2/3" />
             <Skeleton className="h-3 w-12" />
           </div>
-          <Skeleton className="h-6 w-24 shrink-0" />
+          <Skeleton className="h-8 w-28 shrink-0" />
         </div>
       ))}
     </div>
   )
 }
 
-// CLAUDE.md §6.19: panel de ficheros del torrent abierto — qué es cada fichero
-// (vídeo principal, subtítulo con idioma, extra, no descargar) y a dónde se
-// importará. En escritorio va junto a la lista (340px, fijo mientras se hace scroll);
-// por debajo de `lg` ocupa el sitio de la lista y el botón de cabecera es «volver».
-// El pie (Restablecer/Guardar) queda siempre a mano: fijo abajo en móvil.
-// PENDIENTE (CLAUDE.md §6.19): maqueta — Restablecer y Guardar no hacen nada.
+/** Lo que hay dentro del panel, según el estado del torrent y de sus archivos. */
+function PanelContent({ torrent }: { torrent: Torrent }) {
+  const finished = isFinishedStatus(torrent.status)
+  const files = useTorrentFiles(torrent.id, finished)
+
+  if (!finished) {
+    return isActiveStatus(torrent.status) ? (
+      <EmptyState
+        icon={Hourglass}
+        title="Todavía no ha terminado"
+        description="Cuando termine la descarga podrás organizar aquí sus archivos."
+        className="py-8"
+      />
+    ) : (
+      <EmptyState
+        icon={CircleAlert}
+        title="Sin archivos"
+        description={torrent.errorMessage ?? 'Esta descarga no llegó a terminar.'}
+        className="py-8"
+      />
+    )
+  }
+  if (files.isPending) return <FilesSkeleton />
+  // `data === undefined` y no `isError` (§7.1)
+  if (files.data === undefined) {
+    return (
+      <EmptyState
+        icon={CircleAlert}
+        title="No se pudieron cargar los archivos"
+        description={toApiError(files.error).message}
+        className="py-8"
+        action={
+          <Button variant="outline" onClick={() => void files.refetch()}>
+            Reintentar
+          </Button>
+        }
+      />
+    )
+  }
+  if (files.data.length === 0) {
+    return (
+      <EmptyState
+        icon={FolderCheck}
+        title="No queda nada por organizar"
+        description={
+          torrent.organizedPath === null ? 'Los archivos de esta descarga se borraron.' : `Está en ${torrent.organizedPath}`
+        }
+        className="py-8"
+      />
+    )
+  }
+  return (
+    <ul className="flex min-h-0 flex-1 flex-col divide-y divide-border-light px-4 pb-4 lg:overflow-y-auto">
+      {files.data.map((file) => (
+        <TorrentFileRow key={file.path} file={file} />
+      ))}
+    </ul>
+  )
+}
+
+// CLAUDE.md §6.19: panel de archivos del torrent abierto. En escritorio va junto a la lista
+// (420px, fijo mientras se hace scroll); por debajo de `lg` ocupa el sitio de la lista y el botón
+// de cabecera es «volver».
 export function TorrentFilesPanel({ torrent, onClose, moveFocusOnOpen }: TorrentFilesPanelProps) {
-  const files = useTorrentFiles(torrent.id)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
@@ -54,13 +109,10 @@ export function TorrentFilesPanel({ torrent, onClose, moveFocusOnOpen }: Torrent
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [torrent.id])
 
-  const list = files.data
-  const selection = list ? getDownloadSelection(list) : null
-
   return (
     <aside
       id={FILES_PANEL_ID}
-      aria-label={`Ficheros de ${torrent.name}`}
+      aria-label={`Archivos de ${torrent.name}`}
       className="animate-in fade-in-0 slide-in-from-right-4 duration-200 motion-reduce:animate-none lg:sticky lg:top-4"
     >
       <FloatCard className="flex flex-col lg:max-h-[calc(100vh-5.5rem)] lg:overflow-hidden">
@@ -78,13 +130,11 @@ export function TorrentFilesPanel({ torrent, onClose, moveFocusOnOpen }: Torrent
 
         <div className="flex items-start justify-between gap-3 p-4 pb-3 max-lg:pt-1">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              Ficheros
-            </p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">Archivos</p>
             <h2
               ref={headingRef}
               tabIndex={-1}
-              className="mt-1 break-words text-base font-semibold leading-snug text-text-primary outline-none"
+              className="mt-1 text-base font-semibold leading-snug text-text-primary outline-none [overflow-wrap:anywhere]"
             >
               {torrent.name}
             </h2>
@@ -94,7 +144,7 @@ export function TorrentFilesPanel({ torrent, onClose, moveFocusOnOpen }: Torrent
             variant="ghost"
             size="icon"
             onClick={onClose}
-            aria-label="Cerrar ficheros"
+            aria-label="Cerrar archivos"
             // Solo en escritorio: en móvil se vuelve con el botón de arriba. Área táctil real
             // ~44px sin agrandar el icono visual (CLAUDE.md §10/§11)
             className="relative -mr-1.5 -mt-1 hidden h-8 w-8 shrink-0 text-text-muted after:absolute after:-inset-1.5 after:content-[''] hover:text-text-primary lg:inline-flex"
@@ -103,57 +153,7 @@ export function TorrentFilesPanel({ torrent, onClose, moveFocusOnOpen }: Torrent
           </Button>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 pb-3 lg:overflow-y-auto">
-          {files.isPending ? (
-            <FilesSkeleton />
-          ) : list === undefined ? (
-            // `data === undefined` y no `isError` (§7.1)
-            <EmptyState
-              icon={CircleAlert}
-              title="No se pudieron cargar los ficheros"
-              description={toApiError(files.error).message}
-              className="py-8"
-              action={
-                <Button variant="outline" onClick={() => void files.refetch()}>
-                  Reintentar
-                </Button>
-              }
-            />
-          ) : list.length === 0 ? (
-            <EmptyState
-              icon={FileQuestion}
-              title="Sin ficheros todavía"
-              description="El servidor todavía no informa de los ficheros de un torrent."
-              className="py-8"
-            />
-          ) : (
-            <>
-              {list.some((file) => file.role !== null) && (
-                <p className="text-xs text-text-muted">Roles detectados por nombre y tamaño; puedes cambiarlos.</p>
-              )}
-              <ul className="-mx-1 flex flex-col">
-                {list.map((file) => (
-                  <TorrentFileRow key={file.id} file={file} />
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-
-        {selection && (
-          <div className="sticky bottom-0 flex flex-wrap items-center gap-2 rounded-b-[14px] border-t border-border-light bg-card p-4 lg:static">
-            {/* En móvil el resumen ocupa su propia línea: con los dos botones no caben en una */}
-            <span className="text-xs text-text-secondary max-sm:basis-full sm:mr-auto">
-              {formatBytes(selection.selectedBytes)} de {formatBytes(selection.totalBytes)}
-            </span>
-            <Button type="button" variant="outline" size="sm" className="max-sm:ml-auto">
-              Restablecer
-            </Button>
-            <Button type="button" size="sm">
-              Guardar
-            </Button>
-          </div>
-        )}
+        <PanelContent torrent={torrent} />
       </FloatCard>
     </aside>
   )

@@ -31,8 +31,3 @@ export type Torrent = {
   /** ISO. */
   addedAt: string
 }
-
-/** Roles del diseño original, sin backend: se sustituyen por los archivos reales al conectar el panel. */
-export const FILE_ROLES = ['mainVideo', 'subtitle', 'alternateAudio', 'extra', 'skip'] as const
-export type FileRole = (typeof FILE_ROLES)[number]
-export type TorrentFile = { id: number; name: string; sizeBytes: number; role: FileRole | null; language: string | null }

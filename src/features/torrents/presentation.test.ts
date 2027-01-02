@@ -2,14 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import {
   formatEta,
-  getDownloadSelection,
-  getFileKind,
   getProgressCaption,
   getProgressView,
   hasActiveTorrents,
   isActiveStatus,
+  isFinishedStatus,
 } from './presentation'
-import type { Torrent, TorrentFile } from './types'
+import { TORRENT_STATUSES, type Torrent } from './types'
 
 const BASE: Torrent = {
   id: 1,
@@ -165,50 +164,8 @@ describe('isActiveStatus / hasActiveTorrents', () => {
   })
 })
 
-describe('getFileKind', () => {
-  it('por extensión, sin distinguir mayúsculas', () => {
-    expect(getFileKind('pelicula.MKV')).toBe('video')
-    expect(getFileKind('es.srt')).toBe('subtitle')
-    expect(getFileKind('01 - Pista.flac')).toBe('audio')
-    expect(getFileKind('cover.jpg')).toBe('image')
-    expect(getFileKind('release.nfo')).toBe('document')
-    expect(getFileKind('distro.iso')).toBe('archive')
-  })
-
-  it('sin extensión o desconocida: other', () => {
-    expect(getFileKind('LEEME')).toBe('other')
-    expect(getFileKind('datos.xyz')).toBe('other')
-  })
-
-  it('usa la última extensión', () => {
-    expect(getFileKind('archivo.tar.zip')).toBe('archive')
-  })
-})
-
-describe('getDownloadSelection', () => {
-  const file = (id: number, sizeBytes: number, role: TorrentFile['role']): TorrentFile => ({
-    id,
-    name: `f${id}`,
-    sizeBytes,
-    role,
-    language: null,
-  })
-
-  it('excluye de lo seleccionado solo los ficheros marcados "No descargar"', () => {
-    expect(getDownloadSelection([file(1, 100, 'mainVideo'), file(2, 10, 'extra'), file(3, 50, 'skip')])).toEqual({
-      selectedBytes: 110,
-      totalBytes: 160,
-    })
-  })
-
-  it('los ficheros sin rol (no es vídeo) cuentan como seleccionados', () => {
-    expect(getDownloadSelection([file(1, 100, null), file(2, 20, null)])).toEqual({
-      selectedBytes: 120,
-      totalBytes: 120,
-    })
-  })
-
-  it('lista vacía', () => {
-    expect(getDownloadSelection([])).toEqual({ selectedBytes: 0, totalBytes: 0 })
+describe('isFinishedStatus', () => {
+  it('solo por organizar y organizado tienen archivos que listar', () => {
+    expect(TORRENT_STATUSES.filter(isFinishedStatus)).toEqual(['downloaded', 'organized'])
   })
 })

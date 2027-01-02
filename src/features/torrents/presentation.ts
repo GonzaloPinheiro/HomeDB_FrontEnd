@@ -1,6 +1,6 @@
 import { formatBytes } from '@/shared/lib/formatBytes'
 
-import type { Torrent, TorrentFile, TorrentStatus } from './types'
+import type { Torrent, TorrentStatus } from './types'
 
 // CLAUDE.md §6.19: lógica de presentación pura de Torrents (textos derivados del
 // modelo, agregados), sin React ni red — por eso se testea directamente
@@ -99,59 +99,7 @@ export function hasActiveTorrents(torrents: readonly Torrent[] | undefined): boo
   return torrents?.some((torrent) => isActiveStatus(torrent.status)) ?? false
 }
 
-// ---- Ficheros ----------------------------------------------------------
-
-export type FileKind = 'video' | 'subtitle' | 'audio' | 'image' | 'archive' | 'document' | 'other'
-
-const KIND_BY_EXTENSION: Record<string, FileKind> = {
-  mkv: 'video',
-  mp4: 'video',
-  avi: 'video',
-  mov: 'video',
-  webm: 'video',
-  m4v: 'video',
-  srt: 'subtitle',
-  ass: 'subtitle',
-  ssa: 'subtitle',
-  sub: 'subtitle',
-  vtt: 'subtitle',
-  mp3: 'audio',
-  flac: 'audio',
-  wav: 'audio',
-  ogg: 'audio',
-  m4a: 'audio',
-  aac: 'audio',
-  jpg: 'image',
-  jpeg: 'image',
-  png: 'image',
-  gif: 'image',
-  webp: 'image',
-  zip: 'archive',
-  rar: 'archive',
-  '7z': 'archive',
-  iso: 'archive',
-  pdf: 'document',
-  epub: 'document',
-  txt: 'document',
-  md: 'document',
-  nfo: 'document',
-}
-
-/** Tipo de fichero por extensión, solo para elegir el icono. */
-export function getFileKind(fileName: string): FileKind {
-  const dot = fileName.lastIndexOf('.')
-  if (dot === -1) return 'other'
-  return KIND_BY_EXTENSION[fileName.slice(dot + 1).toLowerCase()] ?? 'other'
-}
-
-/** Lo que se descargará (todo menos «No descargar») frente al total del torrent. */
-export function getDownloadSelection(files: readonly TorrentFile[]): { selectedBytes: number; totalBytes: number } {
-  let selectedBytes = 0
-  let totalBytes = 0
-  for (const file of files) {
-    totalBytes += file.sizeBytes
-    // Sin rol (no es vídeo) = se descarga; solo «No descargar» excluye un fichero
-    if (file.role !== 'skip') selectedBytes += file.sizeBytes
-  }
-  return { selectedBytes, totalBytes }
+/** Terminado de descargar: sus archivos se pueden listar, organizar y borrar (si no, 409, §5.4). */
+export function isFinishedStatus(status: TorrentStatus): boolean {
+  return status === 'downloaded' || status === 'organized'
 }

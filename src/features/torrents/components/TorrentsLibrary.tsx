@@ -7,7 +7,7 @@ import { cn } from '@/shared/lib/utils'
 
 import { canPerform, type TorrentActionId } from '../actions'
 import { useTorrents, type TorrentBulkAction } from '../api'
-import { LG_QUERY, XL_QUERY, resolveListLayout } from '../layout'
+import { LG_QUERY, XXL_QUERY, resolveListLayout } from '../layout'
 import { filterBySearch, groupTorrents, sortTorrents, type TorrentGrouping, type TorrentSort } from '../listView'
 import type { Torrent } from '../types'
 import { useSelectedTorrent } from '../useSelectedTorrent'
@@ -21,9 +21,9 @@ import { TorrentsHeader } from './TorrentsHeader'
 import { TorrentsToolbar } from './TorrentsToolbar'
 
 // CLAUDE.md §6.19: pantalla de la biblioteca de torrents. Lista a la izquierda y,
-// al seleccionar un torrent, panel de ficheros a la derecha (340px). Por debajo de
+// al seleccionar un torrent, panel de archivos a la derecha (420px). Por debajo de
 // `lg` no hay sitio para los dos: el panel SUSTITUYE a la lista (y a la cabecera y
-// los filtros, que no pintan nada mientras se ven los ficheros) y se vuelve con el
+// los filtros, que no pintan nada mientras se ven los archivos) y se vuelve con el
 // botón del panel, con Esc o con «atrás» del navegador (el torrent abierto vive en
 // la URL, `useSelectedTorrent`).
 // Modal abierto, como en el explorador de archivos: los torrents de una confirmación se fijan al abrir
@@ -37,7 +37,7 @@ export function TorrentsLibrary() {
   const [modal, setModal] = useState<ModalState>(null)
   const { selectedId, select, clear } = useSelectedTorrent()
   const isLg = useMediaQuery(LG_QUERY)
-  const isXl = useMediaQuery(XL_QUERY)
+  const isXxl = useMediaQuery(XXL_QUERY)
 
   // CLAUDE.md §6.19: buscar, ordenar y agrupar son estado de la pantalla, no de la URL (§7.10 es de
   // las tablas de Admin). La búsqueda va con debounce (§11); borrarla se aplica al momento.
@@ -61,7 +61,7 @@ export function TorrentsLibrary() {
   const selected = selectedId === null ? null : (torrents.data?.find((torrent) => torrent.id === selectedId) ?? null)
   const panelOpen = selected !== null
   const replacesList = panelOpen && !isLg
-  const layout = resolveListLayout({ panelOpen, isLg, isXl })
+  const layout = resolveListLayout({ panelOpen, isLg, isXxl })
 
   // §11: al cerrar el panel, el foco vuelve al torrent que se estaba viendo
   const previousSelectedId = useRef<number | null>(null)
@@ -109,7 +109,7 @@ export function TorrentsLibrary() {
 
       {/* minmax(0,1fr) también en la columna única: sin él la pista del grid crece con el
           contenido (nombres largos, rutas) y desborda la pantalla en móvil */}
-      <div className={cn('grid grid-cols-[minmax(0,1fr)] items-start gap-5', panelOpen && 'lg:grid-cols-[minmax(0,1fr)_340px]')}>
+      <div className={cn('grid grid-cols-[minmax(0,1fr)] items-start gap-5', panelOpen && 'lg:grid-cols-[minmax(0,1fr)_420px]')}>
         <TorrentList
           query={torrents}
           groups={groups}

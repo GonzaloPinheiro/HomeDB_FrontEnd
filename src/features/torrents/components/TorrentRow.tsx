@@ -65,7 +65,7 @@ function TorrentIdentity({ torrent, layout, selected, onActivate }: TorrentIdent
 }
 
 // CLAUDE.md §6.19: una fila, dos disposiciones. `wide` = columnas de tabla;
-// `compact` = tarjeta apilada para móvil y para cuando el panel de ficheros le
+// `compact` = tarjeta apilada para móvil y para cuando el panel de archivos le
 // quita ancho a la lista. Las piezas (identidad, estado, progreso, acciones) son
 // las mismas: solo cambia cómo se reparten.
 export function TorrentRow({ torrent, layout, selected, checked, onCheck, onSelect, onAction }: TorrentRowProps) {

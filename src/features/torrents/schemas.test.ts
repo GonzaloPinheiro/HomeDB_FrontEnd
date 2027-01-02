@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { MAGNET_MAX_LENGTH, magnetFormSchema, torrentDtoSchema, torrentPageSchema } from './schemas'
+import { MAGNET_MAX_LENGTH, magnetFormSchema, torrentDtoSchema, torrentFileSchema, torrentPageSchema } from './schemas'
 
 // Forma real de `TorrentResponseDto` (CLAUDE.md §5.4): camelCase y enums como número
 const WIRE = {
@@ -106,6 +106,23 @@ describe('torrentPageSchema', () => {
     expect(torrentPageSchema.parse({ items: [], totalCount: 0, page: 1, pageSize: 200, totalPages: 0 }).items).toEqual(
       [],
     )
+  })
+})
+
+describe('torrentFileSchema', () => {
+  const FILE = { path: 'Subs/e01.srt', sizeBytes: 10, kind: 2, season: 1, episode: 1, episodeEnd: null }
+
+  it.each([
+    [1, 'video'],
+    [2, 'subtitle'],
+    [3, 'extra'],
+    [4, 'other'],
+  ] as const)('kind %i es %s', (wire, kind) => {
+    expect(torrentFileSchema.parse({ ...FILE, kind: wire }).kind).toBe(kind)
+  })
+
+  it('sin sugerencia de capítulo llegan nulls', () => {
+    expect(torrentFileSchema.parse({ ...FILE, season: null, episode: null })).toMatchObject({ season: null, episode: null })
   })
 })
 

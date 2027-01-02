@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import { api, toApiError, unwrap } from '@/shared/api/client'
 import { describeBulkOutcome, runBulk } from '@/shared/lib/bulk'
@@ -7,19 +8,14 @@ import type { ApiObjResponse } from '@/shared/types/api'
 
 import { toTorrent } from './mapping'
 import { hasActiveTorrents } from './presentation'
-import { torrentDtoSchema, torrentPageSchema, type TorrentDto, type TorrentPage } from './schemas'
-import type { Torrent, TorrentFile } from './types'
+import { torrentDtoSchema, torrentFileSchema, torrentPageSchema, type TorrentDto, type TorrentPage } from './schemas'
+import type { Torrent } from './types'
 
 // CLAUDE.md §6.19, §7.1: único punto de acceso a datos de Torrents — los
 // componentes solo conocen estos hooks.
 //
-// Estado de la integración (diciembre 2026): el backend tiene añadir magnet, listar,
-// cancelar y borrar (§5.4) y esos cuatro caminos son reales. `useTorrents` convierte el
-// DTO del backend al modelo de pantalla (`mapping.ts`), que deja a `null` lo que el
-// backend aún no da (progreso, tamaño, ficheros…).
-// PENDIENTE (CLAUDE.md §6.19): `useTorrentFiles` no tiene endpoint (§5.4) y devuelve
-// siempre una lista vacía; cuando exista, sustituir su `queryFn`, añadir sus schemas y
-// borrar `mock/` y el `<MockBadge />` de `TorrentsHeader`.
+// Todo es real (§5.4). `useTorrents` convierte el DTO del backend al modelo de pantalla
+// (`mapping.ts`).
 
 export const torrentKeys = {
   all: ['torrents'] as const,
@@ -171,13 +167,16 @@ export function useTorrents() {
 }
 
 /**
- * PENDIENTE (CLAUDE.md §5.4): el backend no expone los ficheros de un torrent, así que no hay
- * nada que pedir: lista vacía y el panel dice «Sin ficheros todavía». No se usa el mock: sus ids
- * (1-7) coincidirían con los de torrents reales y enseñarían ficheros de otro torrent.
+ * GET /torrents/{id}/files. `enabled`: solo con el torrent terminado; antes el backend responde
+ * 409 (§5.4). Sin organizar y sin archivos en el disco da 1035, no una lista vacía.
  */
-export function useTorrentFiles(torrentId: number) {
+export function useTorrentFiles(torrentId: number, enabled: boolean) {
   return useQuery({
     queryKey: torrentKeys.files(torrentId),
-    queryFn: async (): Promise<TorrentFile[]> => [],
+    queryFn: async () => {
+      const response = await api.get<ApiObjResponse<unknown>>(`/torrents/${torrentId}/files`)
+      return z.array(torrentFileSchema).parse(unwrap(response.data))
+    },
+    enabled,
   })
 }

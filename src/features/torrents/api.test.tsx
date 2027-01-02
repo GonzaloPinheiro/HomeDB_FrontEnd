@@ -215,13 +215,21 @@ describe('useTorrents', () => {
 })
 
 describe('useTorrentFiles', () => {
-  it('no hace ninguna petición ni usa el mock: el backend no expone ficheros (§5.4)', async () => {
+  const FILE = { path: 'e01.mkv', sizeBytes: 10, kind: 1, season: 1, episode: 1, episodeEnd: null }
+
+  it('pide los archivos del torrent terminado', async () => {
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: envelope([FILE]) })
+    const { wrapper } = createWrapper()
+    const { result } = renderHook(() => useTorrentFiles(3, true), { wrapper })
+
+    await waitFor(() => expect(result.current.data).toEqual([{ ...FILE, kind: 'video' }]))
+    expect(get).toHaveBeenCalledWith('/torrents/3/files')
+  })
+
+  it('sin terminar no pide nada: el backend daría 409 (§5.4)', () => {
     const get = vi.spyOn(api, 'get')
     const { wrapper } = createWrapper()
-
-    const { result } = renderHook(() => useTorrentFiles(3), { wrapper })
-
-    await waitFor(() => expect(result.current.data).toEqual([]))
+    renderHook(() => useTorrentFiles(3, false), { wrapper })
     expect(get).not.toHaveBeenCalled()
   })
 })
