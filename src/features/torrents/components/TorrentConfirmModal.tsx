@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 
 import { toApiError } from '@/shared/api/client'
 import { ApiErrorCodes } from '@/shared/api/errors'
+import { InlineMessage } from '@/shared/components/InlineMessage'
 import { Modal } from '@/shared/components/Modal'
 import { Button } from '@/shared/components/ui/button'
 
@@ -63,8 +64,13 @@ export function TorrentConfirmModal({ open, onClose, action, torrent, onDone }: 
       <p className="text-sm text-text-secondary">
         {action === 'cancel'
           ? `¿Seguro que quieres cancelar la descarga de "${torrent.name}"? Quedará como cancelada y podrás volver a añadirla con su enlace magnet.`
-          : `¿Seguro que quieres eliminar "${torrent.name}" de la lista? Los archivos que ya se hayan descargado no se borran.`}
+          : `¿Seguro que quieres eliminar "${torrent.name}" de la lista? No se borra ningún archivo del disco.`}
       </p>
+      {action === 'remove' && torrent.status === 'downloaded' && (
+        <InlineMessage tone="warning" className="mt-3">
+          Tiene archivos sin organizar: seguirán ocupando espacio y ya no podrás organizarlos ni borrarlos desde HomeDB.
+        </InlineMessage>
+      )}
     </Modal>
   )
 }

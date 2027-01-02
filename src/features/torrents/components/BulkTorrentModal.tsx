@@ -1,5 +1,6 @@
 import { Loader2 } from 'lucide-react'
 
+import { InlineMessage } from '@/shared/components/InlineMessage'
 import { Modal } from '@/shared/components/Modal'
 import { Button } from '@/shared/components/ui/button'
 
@@ -22,6 +23,7 @@ const MAX_NAMES_SHOWN = 5
 export function BulkTorrentModal({ open, onClose, action, torrents, onDone }: BulkTorrentModalProps) {
   const bulk = useBulkTorrentAction(action)
   const isCancel = action === 'cancel'
+  const unorganized = torrents.filter((torrent) => torrent.status === 'downloaded').length
   const shown = torrents.slice(0, MAX_NAMES_SHOWN)
 
   const confirm = () => {
@@ -50,7 +52,7 @@ export function BulkTorrentModal({ open, onClose, action, torrents, onDone }: Bu
         <p className="text-sm text-text-secondary">
           {isCancel
             ? `¿Seguro que quieres cancelar ${torrents.length} descargas? Quedarán como canceladas.`
-            : `¿Seguro que quieres eliminar ${torrents.length} torrents de la lista? Los archivos que ya se hayan descargado no se borran.`}
+            : `¿Seguro que quieres eliminar ${torrents.length} torrents de la lista? No se borra ningún archivo del disco.`}
         </p>
         <ul className="flex flex-col gap-0.5 rounded-lg bg-surface px-3 py-2 text-sm text-text-primary">
           {shown.map((torrent) => (
@@ -62,6 +64,12 @@ export function BulkTorrentModal({ open, onClose, action, torrents, onDone }: Bu
             <li className="text-text-muted">y {torrents.length - shown.length} más…</li>
           )}
         </ul>
+        {!isCancel && unorganized > 0 && (
+          <InlineMessage tone="warning">
+            {unorganized === 1 ? 'Uno tiene' : `${unorganized} tienen`} archivos sin organizar: seguirán ocupando espacio y
+            ya no podrás organizarlos ni borrarlos desde HomeDB.
+          </InlineMessage>
+        )}
       </div>
     </Modal>
   )

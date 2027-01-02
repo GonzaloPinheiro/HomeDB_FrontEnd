@@ -17,6 +17,7 @@ import {
   useBulkTorrentAction,
   useCancelTorrent,
   useDeleteTorrent,
+  useDeleteTorrentFiles,
   useOrganizeTorrent,
   usePreviewOrganize,
   useSeries,
@@ -281,6 +282,24 @@ describe('organizar', () => {
 
     await act(() => result.current.mutateAsync({ torrentId: 7, request: REQUEST }).catch(() => undefined))
 
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: torrentKeys.all })
+  })
+
+  it.each([
+    [0, 'Marcado como organizado'],
+    [1, '1 archivo borrado'],
+    [3, '3 archivos borrados'],
+  ])('borrar %i archivos: DELETE de los archivos, no del torrent', async (count, message) => {
+    const remove = vi.spyOn(api, 'delete').mockResolvedValue({ data: envelope({ phase: 7, remainingFiles: [] }) })
+    const success = vi.spyOn(toast, 'success')
+    const { queryClient, wrapper } = createWrapper()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const { result } = renderHook(() => useDeleteTorrentFiles(), { wrapper })
+
+    await act(() => result.current.mutateAsync({ torrentId: 7, count }))
+
+    expect(remove).toHaveBeenCalledExactlyOnceWith('/torrents/7/files')
+    expect(success).toHaveBeenCalledWith(message)
     expect(invalidate).toHaveBeenCalledWith({ queryKey: torrentKeys.all })
   })
 

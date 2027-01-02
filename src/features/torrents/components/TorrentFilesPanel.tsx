@@ -2,6 +2,7 @@ import { ArrowLeft, CircleAlert, FolderCheck, Hourglass, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 
 import { toApiError } from '@/shared/api/client'
+import { ApiErrorCodes } from '@/shared/api/errors'
 import { EmptyState } from '@/shared/components/EmptyState'
 import { FloatCard } from '@/shared/components/FloatCard'
 import { Button } from '@/shared/components/ui/button'
@@ -11,6 +12,7 @@ import { useTorrentFiles } from '../api'
 import { FILES_PANEL_ID } from '../layout'
 import { isActiveStatus, isFinishedStatus } from '../presentation'
 import type { Torrent } from '../types'
+import { DeleteFilesButton } from './DeleteFilesButton'
 import { OrganizeForm } from './OrganizeForm'
 
 type TorrentFilesPanelProps = {
@@ -62,16 +64,21 @@ function PanelContent({ torrent }: { torrent: Torrent }) {
   if (files.isPending) return <FilesSkeleton />
   // `data === undefined` y no `isError` (§7.1)
   if (files.data === undefined) {
+    const error = toApiError(files.error)
+    const missing = error.errorCode === ApiErrorCodes.MediaItemNotFound
     return (
       <EmptyState
         icon={CircleAlert}
-        title="No se pudieron cargar los archivos"
-        description={toApiError(files.error).message}
+        title={missing ? 'Los archivos ya no están en el disco' : 'No se pudieron cargar los archivos'}
+        description={missing ? 'Alguien los ha movido o borrado fuera de HomeDB.' : error.message}
         className="py-8"
         action={
-          <Button variant="outline" onClick={() => void files.refetch()}>
-            Reintentar
-          </Button>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => void files.refetch()}>
+              Reintentar
+            </Button>
+            {missing && <DeleteFilesButton torrentId={torrent.id} paths={[]} />}
+          </div>
         }
       />
     )

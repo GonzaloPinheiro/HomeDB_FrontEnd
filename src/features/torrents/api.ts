@@ -236,3 +236,23 @@ export function useOrganizeTorrent() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: torrentKeys.all }),
   })
 }
+
+/**
+ * DELETE /torrents/{id}/files — borra del disco TODO lo que queda de la descarga (no lo ya
+ * organizado, ni el torrent de la lista). `count` solo es para el aviso.
+ */
+export function useDeleteTorrentFiles() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ torrentId }: { torrentId: number; count: number }) => {
+      const response = await api.delete<ApiObjResponse<unknown>>(`/torrents/${torrentId}/files`)
+      unwrap(response.data)
+    },
+    onSuccess: (_data, { count }) => {
+      if (count === 0) toast.success('Marcado como organizado')
+      else toast.success(count === 1 ? '1 archivo borrado' : `${count} archivos borrados`)
+    },
+    onError: toastError,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: torrentKeys.all }),
+  })
+}

@@ -15,6 +15,7 @@ import {
   type OrganizeRequest,
 } from '../organize'
 import type { OrganizeMove, TorrentFile } from '../schemas'
+import { DeleteFilesButton } from './DeleteFilesButton'
 import { MediaFields } from './MediaFields'
 import { OrganizeReview } from './OrganizeReview'
 import { TorrentFileRow } from './TorrentFileRow'
@@ -76,6 +77,12 @@ export function OrganizeForm({ torrentId, files }: OrganizeFormProps) {
         <fieldset disabled={preview.isPending} className="contents">
           <div className="relative flex min-h-0 flex-1 flex-col gap-3 px-4 pb-4 lg:overflow-y-auto">
             {organizeCount > 0 && <MediaFields />}
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-sm font-semibold text-text-primary">
+                {files.length === 1 ? '1 archivo' : `${files.length} archivos`}
+              </h3>
+              <DeleteFilesButton torrentId={torrentId} paths={files.map((file) => file.path)} />
+            </div>
             <ul className="divide-y divide-border-light">
               {files.map((file, index) => (
                 <TorrentFileRow key={file.path} file={file} index={index} />
