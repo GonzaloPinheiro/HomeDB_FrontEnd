@@ -25,3 +25,17 @@ _Avoid_: subida por chunks (en código), subida fragmentada.
 **Techo aprendido**:
 El tamaño máximo que la cola de subida ha confirmado que el servidor acepta para una subida directa en esta sesión del navegador. Empieza en un valor del front y baja si el servidor rechaza un archivo por ser demasiado grande para esa vía.
 _Avoid_: límite del servidor, directCeiling.
+
+### Torrents
+
+**Organizar**:
+Mover los archivos de una descarga terminada a la biblioteca de medios, con el nombre y la carpeta que les tocan como película o serie. Se hace por pasadas: lo que no se organiza ni se borra se deja para otra.
+_Avoid_: importar, clasificar, asignar roles.
+
+**Por organizar**:
+Estado de un torrent ya descargado al que le queda algún vídeo sin decidir.
+_Avoid_: completado, descargado.
+
+**Eliminar de la lista**:
+Quitar el torrent de HomeDB sin tocar sus archivos del disco. Distinto de **borrar archivos**, que los quita del disco y deja el torrent en la lista.
+_Avoid_: borrar torrent.
