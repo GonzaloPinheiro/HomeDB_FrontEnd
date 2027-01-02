@@ -20,13 +20,9 @@ export const STATUS_GROUP_ORDER: readonly TorrentStatus[] = [
   'moving',
   'queued',
   'error',
-  'paused',
-  'seeding',
   'downloaded',
   'organized',
-  'completed',
   'cancelled',
-  'contentDeleted',
 ]
 
 export function filterBySearch(torrents: readonly Torrent[], search: string): Torrent[] {

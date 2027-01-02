@@ -1,7 +1,6 @@
 import { formatBytes } from '@/shared/lib/formatBytes'
-import { formatTime } from '@/shared/lib/formatDate'
 
-import type { Torrent, TorrentCategory, TorrentFile, TorrentStatus } from './types'
+import type { Torrent, TorrentFile, TorrentStatus } from './types'
 
 // CLAUDE.md §6.19: lógica de presentación pura de Torrents (textos derivados del
 // modelo, agregados), sin React ni red — por eso se testea directamente
@@ -15,15 +14,9 @@ export type ProgressTone = 'accent' | 'neutral' | 'positive' | 'critical'
 export type ProgressView = {
   /** 0-100, o `null` si no hay un valor que pintar (la barra queda vacía/indeterminada). */
   value: number | null
-  /** Texto junto a la barra: "63 %", "1,4" (ratio) o "—". */
+  /** Texto junto a la barra: "63 %" o "—". */
   label: string
   tone: ProgressTone
-}
-
-const RATIO = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-
-export function formatRatio(ratio: number): string {
-  return RATIO.format(ratio)
 }
 
 function percent(torrent: Torrent): { value: number; label: string } | null {
@@ -42,26 +35,13 @@ export function getProgressView(torrent: Torrent): ProgressView {
     case 'moving':
       // La descarga ya está completa; lo que falta es moverla, y de eso el backend no da progreso (§5.4)
       return { value: 100, label: '100 %', tone: 'accent' }
-    case 'paused':
-      return { value: progress?.value ?? null, label: progress?.label ?? '—', tone: 'neutral' }
     case 'error':
       return { value: progress?.value ?? null, label: progress?.label ?? '—', tone: 'critical' }
-    case 'completed':
     case 'downloaded':
     case 'organized':
       return { value: 100, label: '100 %', tone: 'positive' }
-    case 'seeding': {
-      // Sembrando, lo que importa es el ratio: la barra mide cuánto falta para el objetivo
-      if (torrent.ratio === null) return { value: null, label: '—', tone: 'positive' }
-      const value =
-        torrent.ratioTarget !== null && torrent.ratioTarget > 0
-          ? Math.min(100, (torrent.ratio / torrent.ratioTarget) * 100)
-          : 100
-      return { value, label: formatRatio(torrent.ratio), tone: 'positive' }
-    }
     case 'queued':
     case 'cancelled':
-    case 'contentDeleted':
       return { value: null, label: '—', tone: 'neutral' }
   }
 }
@@ -87,16 +67,7 @@ export function getProgressCaption(torrent: Torrent): string {
       return parts.length > 0 ? parts.join(' · ') : 'Descargando'
     }
     case 'queued':
-      return torrent.queuePosition !== null ? `Posición ${torrent.queuePosition} en cola` : 'En cola'
-    case 'paused':
-      return torrent.pausedAt !== null ? `Pausado por ti · ${formatTime(torrent.pausedAt)}` : 'Pausado por ti'
-    case 'seeding':
-      if (torrent.ratio === null) return 'Sembrando'
-      return torrent.ratioTarget !== null
-        ? `Ratio ${formatRatio(torrent.ratio)} de ${formatRatio(torrent.ratioTarget)}`
-        : `Ratio ${formatRatio(torrent.ratio)}`
-    case 'completed':
-      return 'Siembra finalizada'
+      return 'En cola'
     // CLAUDE.md §5.4: `Moving` = del disco de descargas al de medios; se queda así si ese disco no está
     case 'moving':
       return 'Moviendo a su destino'
@@ -110,8 +81,6 @@ export function getProgressCaption(torrent: Torrent): string {
       return 'Descarga cancelada'
     case 'error':
       return torrent.errorMessage ?? 'Error desconocido'
-    case 'contentDeleted':
-      return 'Solo torrent guardado'
   }
 }
 
@@ -128,13 +97,6 @@ export function isActiveStatus(status: TorrentStatus): boolean {
 
 export function hasActiveTorrents(torrents: readonly Torrent[] | undefined): boolean {
   return torrents?.some((torrent) => isActiveStatus(torrent.status)) ?? false
-}
-
-/** Cuántos torrents hay en cada categoría (todas presentes, aunque sea con 0). */
-export function countByCategory(torrents: readonly Torrent[]): Record<TorrentCategory, number> {
-  const counts: Record<TorrentCategory, number> = { media: 0, movies: 0, series: 0, music: 0, books: 0, software: 0 }
-  for (const torrent of torrents) counts[torrent.category] += 1
-  return counts
 }
 
 // ---- Ficheros ----------------------------------------------------------

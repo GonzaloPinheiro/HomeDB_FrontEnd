@@ -3,8 +3,6 @@ import { Plus, Search } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 
-import { MockBadge } from '../mock/MockBadge'
-
 // CLAUDE.md §6.19: cabecera con el mismo ritmo que Inicio y Monitor (§6.18, §6.13):
 // línea secundaria + título grande a la izquierda, buscador y acción principal a la derecha.
 // "Añadir torrent" abre el modal de magnet (real, §5.4).
@@ -20,11 +18,7 @@ export function TorrentsHeader({ search, onSearchChange, onAdd }: TorrentsHeader
   return (
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div>
-        {/* div y no p: el Badge de la maqueta es un div */}
-        <div className="mb-1.5 flex items-center gap-2 text-[13px] text-text-secondary">
-          Torrents
-          <MockBadge />
-        </div>
+        <p className="mb-1.5 text-[13px] text-text-secondary">Torrents</p>
         <h1 className="text-2xl font-bold tracking-tight text-text-primary sm:text-[30px]">Biblioteca</h1>
       </div>
 

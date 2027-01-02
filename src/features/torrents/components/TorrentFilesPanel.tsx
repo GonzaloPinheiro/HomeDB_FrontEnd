@@ -9,7 +9,6 @@ import { Skeleton } from '@/shared/components/ui/skeleton'
 import { formatBytes } from '@/shared/lib/formatBytes'
 
 import { useTorrentFiles } from '../api'
-import { CATEGORY_LABELS } from '../labels'
 import { FILES_PANEL_ID } from '../layout'
 import { getDownloadSelection } from '../presentation'
 import type { Torrent } from '../types'
@@ -80,7 +79,7 @@ export function TorrentFilesPanel({ torrent, onClose, moveFocusOnOpen }: Torrent
         <div className="flex items-start justify-between gap-3 p-4 pb-3 max-lg:pt-1">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              Ficheros{torrent.fileCount !== null && torrent.fileCount > 0 && ` · ${torrent.fileCount}`}
+              Ficheros
             </p>
             <h2
               ref={headingRef}
@@ -105,16 +104,6 @@ export function TorrentFilesPanel({ torrent, onClose, moveFocusOnOpen }: Torrent
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 pb-3 lg:overflow-y-auto">
-          {torrent.pendingImport && (
-            <div className="rounded-xl border border-border-light bg-surface p-3 text-sm text-text-primary">
-              <p>
-                Se importará a <b className="font-semibold">{CATEGORY_LABELS[torrent.category]}</b> como{' '}
-                <b className="font-semibold">{torrent.pendingImport.name}</b>
-              </p>
-              <p className="mt-2 break-all font-mono text-[11px] text-text-secondary">{torrent.pendingImport.path}</p>
-            </div>
-          )}
-
           {files.isPending ? (
             <FilesSkeleton />
           ) : list === undefined ? (

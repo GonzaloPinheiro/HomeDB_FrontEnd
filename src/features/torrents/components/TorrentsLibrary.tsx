@@ -3,14 +3,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDebounce } from '@/shared/hooks/useDebounce'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { useSelection } from '@/shared/hooks/useSelection'
-import { notAvailableYet } from '@/shared/lib/notAvailableYet'
 import { cn } from '@/shared/lib/utils'
 
-import { canPerform, IMPLEMENTED_ACTIONS, type TorrentActionId } from '../actions'
+import { canPerform, type TorrentActionId } from '../actions'
 import { useTorrents, type TorrentBulkAction } from '../api'
 import { LG_QUERY, XL_QUERY, resolveListLayout } from '../layout'
 import { filterBySearch, groupTorrents, sortTorrents, type TorrentGrouping, type TorrentSort } from '../listView'
-import { countByCategory } from '../presentation'
 import type { Torrent } from '../types'
 import { useSelectedTorrent } from '../useSelectedTorrent'
 import { AddMagnetModal } from './AddMagnetModal'
@@ -91,16 +89,10 @@ export function TorrentsLibrary() {
     return () => document.removeEventListener('keydown', handleKeyDown)
   })
 
-  const data = torrents.data
-
-  // CLAUDE.md §6.19: solo cancelar y eliminar están conectadas al backend (§5.4); el resto de la
-  // matriz de acciones es maqueta y avisa en vez de quedarse muda
+  // Organizar es abrir el panel: ahí se decide qué hacer con cada archivo (§6.19)
   const handleAction = (torrent: Torrent, action: TorrentActionId) => {
-    if (!IMPLEMENTED_ACTIONS.has(action)) {
-      notAvailableYet()
-      return
-    }
-    if (action === 'cancel' || action === 'remove') setModal({ type: 'confirm', action, torrents: [torrent] })
+    if (action === 'organize') select(torrent.id)
+    else setModal({ type: 'confirm', action, torrents: [torrent] })
   }
 
   return (
@@ -108,10 +100,6 @@ export function TorrentsLibrary() {
       <div className={cn('flex flex-col gap-[22px]', replacesList && 'hidden')}>
         <TorrentsHeader search={search} onSearchChange={setSearch} onAdd={() => setModal({ type: 'add' })} />
         <TorrentsToolbar
-          counts={data ? countByCategory(data) : undefined}
-          total={data?.length}
-          // PENDIENTE (CLAUDE.md §6.19): filtro fijo en "Todas" hasta que haya backend
-          active="all"
           grouping={grouping}
           onGroupingChange={setGrouping}
           sort={sort}

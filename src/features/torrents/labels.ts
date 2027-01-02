@@ -1,17 +1,8 @@
 import type { TorrentGrouping, TorrentSort } from './listView'
-import type { FileRole, TorrentCategory, TorrentStatus } from './types'
+import type { FileRole, TorrentStatus } from './types'
 
 // Textos de la feature en un único sitio (CLAUDE.md §6.19), para que ningún
-// componente reescriba "Películas" o "Sembrando" por su cuenta.
-
-export const CATEGORY_LABELS: Record<TorrentCategory, string> = {
-  media: 'Medios',
-  movies: 'Películas',
-  series: 'Series',
-  music: 'Música',
-  books: 'Libros',
-  software: 'Software',
-}
+// componente reescriba "Por organizar" o "En cola" por su cuenta.
 
 export const STATUS_LABELS: Record<TorrentStatus, string> = {
   downloading: 'Descargando',
@@ -20,11 +11,7 @@ export const STATUS_LABELS: Record<TorrentStatus, string> = {
   downloaded: 'Por organizar',
   organized: 'Organizado',
   cancelled: 'Cancelado',
-  paused: 'Pausado',
-  seeding: 'Sembrando',
-  completed: 'Completado',
   error: 'Error',
-  contentDeleted: 'Contenido borrado',
 }
 
 export const SORT_LABELS: Record<TorrentSort, string> = {

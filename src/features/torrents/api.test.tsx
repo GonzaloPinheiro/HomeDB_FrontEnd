@@ -164,14 +164,14 @@ describe('useTorrents', () => {
     }),
   })
 
-  it('entrega los torrents ya con el modelo de pantalla (estado, categoría y huecos a null)', async () => {
+  it('entrega los torrents ya con el modelo de pantalla (estado y huecos a null)', async () => {
     vi.spyOn(api, 'get').mockResolvedValue(page(1, 4))
     const { wrapper } = createWrapper()
 
     const { result } = renderHook(() => useTorrents(), { wrapper })
 
     await waitFor(() => expect(result.current.data).toHaveLength(2))
-    expect(result.current.data?.[0]).toMatchObject({ id: 1, status: 'queued', category: 'media', sizeBytes: null })
+    expect(result.current.data?.[0]).toMatchObject({ id: 1, status: 'queued', sizeBytes: null })
     expect(result.current.data?.[1].status).toBe('error')
   })
 
