@@ -6,16 +6,15 @@ import { ApiErrorCodes } from '@/shared/api/errors'
 import { Modal } from '@/shared/components/Modal'
 import { Button } from '@/shared/components/ui/button'
 
-import { useCancelTorrent, useDeleteTorrent } from '../api'
+import { useCancelTorrent, useDeleteTorrent, type TorrentBulkAction } from '../api'
 import type { Torrent } from '../types'
-
-export type TorrentConfirmAction = 'cancel' | 'remove'
 
 type TorrentConfirmModalProps = {
   open: boolean
   onClose: () => void
-  action: TorrentConfirmAction
+  action: TorrentBulkAction
   torrent: Torrent
+  onDone: (done: Torrent[]) => void
 }
 
 // CLAUDE.md §6.4/§11: confirmación antes de cancelar una descarga o quitar un torrent — modal
@@ -24,7 +23,7 @@ type TorrentConfirmModalProps = {
 // Un 404/409 (1032/1033) significa que la lista estaba desactualizada (otro usuario, o la fase
 // cambió sola): ya hay un toast con la causa, la lista se refresca y repetir fallaría igual,
 // así que el modal se cierra. Cualquier otro fallo lo deja abierto para reintentar.
-export function TorrentConfirmModal({ open, onClose, action, torrent }: TorrentConfirmModalProps) {
+export function TorrentConfirmModal({ open, onClose, action, torrent, onDone }: TorrentConfirmModalProps) {
   const cancelMutation = useCancelTorrent()
   const deleteMutation = useDeleteTorrent()
   const mutation = action === 'cancel' ? cancelMutation : deleteMutation
@@ -33,6 +32,7 @@ export function TorrentConfirmModal({ open, onClose, action, torrent }: TorrentC
     mutation.mutate(torrent.id, {
       onSuccess: () => {
         toast.success(action === 'cancel' ? 'Descarga cancelada' : 'Torrent eliminado')
+        onDone([torrent])
         onClose()
       },
       onError: (error) => {

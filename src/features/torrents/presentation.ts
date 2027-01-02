@@ -39,6 +39,9 @@ export function getProgressView(torrent: Torrent): ProgressView {
   switch (torrent.status) {
     case 'downloading':
       return { value: progress?.value ?? null, label: progress?.label ?? '—', tone: 'accent' }
+    case 'moving':
+      // La descarga ya está completa; lo que falta es moverla, y de eso el backend no da progreso (§5.4)
+      return { value: 100, label: '100 %', tone: 'accent' }
     case 'paused':
       return { value: progress?.value ?? null, label: progress?.label ?? '—', tone: 'neutral' }
     case 'error':
@@ -93,7 +96,10 @@ export function getProgressCaption(torrent: Torrent): string {
         : `Ratio ${formatRatio(torrent.ratio)}`
     case 'completed':
       return 'Siembra finalizada'
-    // CLAUDE.md §5.4: `Downloaded` = «descarga terminada, pendiente de organizar»; el back no siembra
+    // CLAUDE.md §5.4: `Moving` = del disco de descargas al de medios; se queda así si ese disco no está
+    case 'moving':
+      return 'Moviendo a su destino'
+    // CLAUDE.md §5.4: `Downloaded` = archivos ya en su destino; el back no siembra
     case 'downloaded':
       return 'Descarga terminada'
     case 'cancelled':
@@ -108,12 +114,12 @@ export function getProgressCaption(torrent: Torrent): string {
 // ---- Listado -----------------------------------------------------------
 
 /**
- * Un torrent «en curso»: el servidor aún lo mueve y su estado puede cambiar solo (de cola a
- * descargando, a descargado). Es lo único que se puede cancelar y lo único que NO se puede
- * borrar (409, §5.4), y mientras haya alguno se sondea la lista (§7.9).
+ * Un torrent «en curso»: el servidor aún trabaja con él y su estado puede cambiar solo (de cola a
+ * descargando, a moviendo, a descargado). No se puede borrar (409, §5.4) y mientras haya alguno se
+ * sondea la lista (§7.9). Cancelar solo se puede en cola o descargando (`actions.ts`).
  */
 export function isActiveStatus(status: TorrentStatus): boolean {
-  return status === 'queued' || status === 'downloading'
+  return status === 'queued' || status === 'downloading' || status === 'moving'
 }
 
 export function hasActiveTorrents(torrents: readonly Torrent[] | undefined): boolean {

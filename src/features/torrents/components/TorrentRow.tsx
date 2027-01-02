@@ -24,11 +24,21 @@ type TorrentRowProps = {
   torrent: Torrent
   layout: ListLayout
   selected: boolean
+  /** Marcado en la selección múltiple (no confundir con `selected`, el abierto en el panel). */
+  checked: boolean
+  onCheck: (torrent: Torrent, modifiers: { shift: boolean }) => void
   onSelect: (id: number) => void
   onAction: (torrent: Torrent, action: TorrentActionId) => void
 }
 
-function TorrentIdentity({ torrent, layout, selected, onSelect }: Omit<TorrentRowProps, 'onAction'>) {
+type TorrentIdentityProps = {
+  torrent: Torrent
+  layout: ListLayout
+  selected: boolean
+  onActivate: (event: MouseEvent) => void
+}
+
+function TorrentIdentity({ torrent, layout, selected, onActivate }: TorrentIdentityProps) {
   const compact = layout === 'compact'
   return (
     <div className="min-w-0">
@@ -40,7 +50,7 @@ function TorrentIdentity({ torrent, layout, selected, onSelect }: Omit<TorrentRo
         aria-expanded={selected}
         aria-controls={selected ? FILES_PANEL_ID : undefined}
         title={torrent.name}
-        onClick={() => onSelect(torrent.id)}
+        onClick={onActivate}
         className={cn(
           // En compacto el nombre puede ocupar dos líneas (hay poco ancho y es lo que identifica la fila)
           'w-full rounded text-left text-sm font-semibold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
@@ -69,28 +79,38 @@ function TorrentIdentity({ torrent, layout, selected, onSelect }: Omit<TorrentRo
 // `compact` = tarjeta apilada para móvil y para cuando el panel de ficheros le
 // quita ancho a la lista. Las piezas (identidad, estado, progreso, acciones) son
 // las mismas: solo cambia cómo se reparten.
-export function TorrentRow({ torrent, layout, selected, onSelect, onAction }: TorrentRowProps) {
-  const handleRowClick = (event: MouseEvent<HTMLLIElement>) => {
-    if ((event.target as HTMLElement).closest(INTERACTIVE_SELECTOR)) return
-    onSelect(torrent.id)
+export function TorrentRow({ torrent, layout, selected, checked, onCheck, onSelect, onAction }: TorrentRowProps) {
+  // Ctrl/Cmd+clic marca y Shift+clic marca el rango, como en Archivos (§6.3); un clic normal abre el panel
+  const activate = (event: MouseEvent) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) onCheck(torrent, { shift: event.shiftKey })
+    else onSelect(torrent.id)
   }
 
-  // PENDIENTE (CLAUDE.md §6.19): la casilla es solo visual — la selección múltiple
-  // (acciones por lote) llegará con el backend, como en Archivos (§6.3, bulk.ts).
-  const checkbox = <SelectCheckbox checked={false} onToggle={() => undefined} label={`Seleccionar ${torrent.name}`} />
+  const handleRowClick = (event: MouseEvent<HTMLLIElement>) => {
+    if ((event.target as HTMLElement).closest(INTERACTIVE_SELECTOR)) return
+    activate(event)
+  }
+
+  const checkbox = (
+    <SelectCheckbox
+      checked={checked}
+      onToggle={(event) => onCheck(torrent, { shift: event.shiftKey })}
+      label={`Seleccionar ${torrent.name}`}
+    />
+  )
 
   return (
     <li
       onClick={handleRowClick}
       className={cn(
-        'group cursor-pointer rounded-lg px-3 py-2.5 transition-colors hover:bg-row-hover',
-        selected && 'bg-accent-tint-bg hover:bg-accent-tint-bg',
+        'group cursor-pointer select-none rounded-lg px-3 py-2.5 transition-colors hover:bg-row-hover',
+        (selected || checked) && 'bg-accent-tint-bg hover:bg-accent-tint-bg',
       )}
     >
       {layout === 'wide' ? (
         <div className={WIDE_ROW_GRID}>
           {checkbox}
-          <TorrentIdentity torrent={torrent} layout={layout} selected={selected} onSelect={onSelect} />
+          <TorrentIdentity torrent={torrent} layout={layout} selected={selected} onActivate={activate} />
           <TorrentStatusBadge status={torrent.status} />
           <TorrentProgress torrent={torrent} />
           <TorrentRowActions torrent={torrent} selected={selected} onAction={onAction} />
@@ -98,7 +118,7 @@ export function TorrentRow({ torrent, layout, selected, onSelect, onAction }: To
       ) : (
         <div className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2.5">
           <div className="pt-0.5">{checkbox}</div>
-          <TorrentIdentity torrent={torrent} layout={layout} selected={selected} onSelect={onSelect} />
+          <TorrentIdentity torrent={torrent} layout={layout} selected={selected} onActivate={activate} />
           <TorrentRowActions torrent={torrent} selected={selected} onAction={onAction} />
           <div className="col-span-2 col-start-2 flex flex-wrap items-center gap-x-4 gap-y-2">
             {/* Ancho fijo (el del badge más largo, «Contenido borrado») para que las barras de todas las filas empiecen alineadas */}

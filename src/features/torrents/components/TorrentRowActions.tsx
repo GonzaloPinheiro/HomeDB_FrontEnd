@@ -30,26 +30,28 @@ type TorrentRowActionsProps = {
 
 export function TorrentRowActions({ torrent, selected, onAction }: TorrentRowActionsProps) {
   const { primary, menu, destructive } = getTorrentActions(torrent.status)
-  const PrimaryIcon = ACTION_ICONS[primary.id]
+  const PrimaryIcon = primary && ACTION_ICONS[primary.id]
 
   return (
     <div className="flex items-center justify-end gap-1">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        title={primary.label}
-        onClick={() => onAction(torrent, primary.id)}
-        aria-label={`${primary.label}: ${torrent.name}`}
-        // Al pasar el ratón por la fila (o seleccionada) el botón principal cobra forma de botón
-        className={cn(
-          ICON_BUTTON,
-          'border border-transparent text-text-primary group-hover:border-border group-hover:bg-card group-hover:shadow-sm',
-          selected && 'border-border bg-card shadow-sm',
-        )}
-      >
-        <PrimaryIcon />
-      </Button>
+      {primary && PrimaryIcon && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          title={primary.label}
+          onClick={() => onAction(torrent, primary.id)}
+          aria-label={`${primary.label}: ${torrent.name}`}
+          // Al pasar el ratón por la fila (o seleccionada) el botón principal cobra forma de botón
+          className={cn(
+            ICON_BUTTON,
+            'border border-transparent text-text-primary group-hover:border-border group-hover:bg-card group-hover:shadow-sm',
+            selected && 'border-border bg-card shadow-sm',
+          )}
+        >
+          <PrimaryIcon />
+        </Button>
+      )}
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

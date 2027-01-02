@@ -4,7 +4,7 @@ import { AUDIT_ACTIONS, type AuditAction } from './types'
 // y gravedad (para el color). Puro, para poder testearlo (§9). `ACTION_META` es un `Record<AuditAction, …>`:
 // si el backend añade una acción y se añade a `AUDIT_ACTIONS`, el typecheck obliga a describirla aquí.
 
-export type ActionCategory = 'session' | 'account' | 'files' | 'folders'
+export type ActionCategory = 'session' | 'account' | 'files' | 'folders' | 'torrents'
 
 /**
  * `sensitive`: toca credenciales o cuentas (merece un vistazo, ámbar); `destructive`: borra una cuenta
@@ -28,6 +28,10 @@ const ACTION_META: Record<AuditAction, ActionMeta> = {
   CHANGE_FOLDER_NAME: { label: 'Carpeta renombrada', category: 'folders', severity: 'normal' },
   CHANGE_PARENT_FOLDER: { label: 'Carpeta movida', category: 'folders', severity: 'normal' },
   DELETE_FOLDER: { label: 'Carpeta eliminada', category: 'folders', severity: 'normal' },
+  // Ninguna es sensible: eliminar un torrent solo quita el registro, no los archivos (§5.4)
+  ADD_TORRENT: { label: 'Torrent añadido', category: 'torrents', severity: 'normal' },
+  CANCEL_TORRENT: { label: 'Torrent cancelado', category: 'torrents', severity: 'normal' },
+  DELETE_TORRENT: { label: 'Torrent eliminado', category: 'torrents', severity: 'normal' },
 }
 
 // `Object.hasOwn` y no `in`: una acción llamada "toString" no debe colarse como conocida

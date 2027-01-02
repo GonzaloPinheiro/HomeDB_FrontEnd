@@ -85,8 +85,8 @@ const ACTIONS: Record<TorrentActionId, TorrentAction> = {
 }
 
 type StatusActionIds = {
-  /** La acción visible en la propia fila. */
-  primary: TorrentActionId
+  /** La acción visible en la propia fila; `null` si en ese estado no hay ninguna que ofrecer. */
+  primary: TorrentActionId | null
   /** Van en el menú «⋯», antes de las acciones comunes. */
   secondary: TorrentActionId[]
   /** Van al final del menú, tras un separador y en tono de aviso. */
@@ -94,13 +94,19 @@ type StatusActionIds = {
 }
 
 // CLAUDE.md §5.4: el backend solo deja CANCELAR lo que está en cola o descargando y solo BORRAR
-// lo que no (si no, 409/`TorrentInvalidPhase`), así que `cancel` va únicamente en esos dos
-// estados y `remove` en ninguno de ellos (`actions.test.ts` lo fija para los estados reales).
+// lo que ya no está en curso (ni en cola, ni descargando, ni moviendo); si no, 409
+// `TorrentInvalidPhase`. `actions.test.ts` lo fija para los estados reales.
 const BY_STATUS: Record<TorrentStatus, StatusActionIds> = {
   downloading: {
     primary: 'cancel',
     secondary: ['pause', 'forceStart', 'priority', 'selectFiles', 'limit'],
     destructive: ['deleteContent'],
+  },
+  // Moviendo no admite cancelar ni eliminar (409, §5.4): solo quedan las acciones comunes
+  moving: {
+    primary: null,
+    secondary: [],
+    destructive: [],
   },
   queued: {
     primary: 'cancel',
@@ -151,16 +157,22 @@ const ALWAYS: TorrentActionId[] = ['changeCategory', 'copyMagnet', 'viewSheet']
 export const IMPLEMENTED_ACTIONS: ReadonlySet<TorrentActionId> = new Set<TorrentActionId>(['cancel', 'remove'])
 
 export type TorrentActionSet = {
-  primary: TorrentAction
+  primary: TorrentAction | null
   /** Secundarias del estado + las comunes, en el orden del menú. */
   menu: TorrentAction[]
   destructive: TorrentAction[]
 }
 
+/** Si la matriz ofrece esa acción en ese estado, esté en la fila o en el menú (selección múltiple). */
+export function canPerform(status: TorrentStatus, action: TorrentActionId): boolean {
+  const { primary, secondary, destructive } = BY_STATUS[status]
+  return primary === action || secondary.includes(action) || destructive.includes(action) || ALWAYS.includes(action)
+}
+
 export function getTorrentActions(status: TorrentStatus): TorrentActionSet {
   const entry = BY_STATUS[status]
   return {
-    primary: ACTIONS[entry.primary],
+    primary: entry.primary === null ? null : ACTIONS[entry.primary],
     menu: [...entry.secondary, ...ALWAYS].map((id) => ACTIONS[id]),
     destructive: entry.destructive.map((id) => ACTIONS[id]),
   }

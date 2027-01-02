@@ -52,7 +52,7 @@ export const ApiErrorCodes = {
   TorrentAlreadyExists: 1031,
   /** HTTP 404. */
   TorrentNotFound: 1032,
-  /** HTTP 409: cancelar algo que no está en cola ni descargando, o borrar algo que sí lo está. */
+  /** HTTP 409: cancelar algo que no está en cola ni descargando, o borrar algo que aún está en curso (también moviéndose). */
   TorrentInvalidPhase: 1033,
   InternalError: 9999,
 } as const

@@ -2,12 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
 import { api, toApiError, unwrap } from '@/shared/api/client'
+import { describeBulkOutcome, runBulk } from '@/shared/lib/bulk'
 import type { ApiObjResponse } from '@/shared/types/api'
 
 import { toTorrent } from './mapping'
 import { hasActiveTorrents } from './presentation'
 import { torrentDtoSchema, torrentPageSchema, type TorrentDto, type TorrentPage } from './schemas'
-import type { TorrentFile } from './types'
+import type { Torrent, TorrentFile } from './types'
 
 // CLAUDE.md §6.19, §7.1: único punto de acceso a datos de Torrents — los
 // componentes solo conocen estos hooks.
@@ -30,8 +31,8 @@ export const torrentKeys = {
 export const TORRENTS_PAGE_SIZE = 200
 
 /**
- * Cada cuánto se vuelve a pedir la lista mientras algún torrent está en cola o
- * descargando (§7.9). 12 peticiones/min, muy por debajo del limitador global del
+ * Cada cuánto se vuelve a pedir la lista mientras algún torrent está en curso
+ * (cola, descargando o moviendo, §7.9). 12 peticiones/min, muy por debajo del limitador global del
  * backend (§7.4); sin torrents activos no se sondea.
  */
 export const TORRENTS_POLL_MS = 5_000
@@ -76,6 +77,16 @@ export function useAddMagnet() {
   })
 }
 
+async function cancelTorrent(torrentId: number): Promise<TorrentDto> {
+  const response = await api.post<ApiObjResponse<unknown>>(`/torrents/${torrentId}/cancel`)
+  return torrentDtoSchema.parse(unwrap(response.data))
+}
+
+async function deleteTorrent(torrentId: number): Promise<TorrentDto> {
+  const response = await api.delete<ApiObjResponse<unknown>>(`/torrents/${torrentId}`)
+  return torrentDtoSchema.parse(unwrap(response.data))
+}
+
 /**
  * POST /torrents/{id}/cancel — solo con fase `queued` o `downloading` (si no, 409/1033).
  * El backend cambia la fase a `Cancelled` y es su servicio en segundo plano quien, en la
@@ -84,10 +95,7 @@ export function useAddMagnet() {
 export function useCancelTorrent() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (torrentId: number): Promise<TorrentDto> => {
-      const response = await api.post<ApiObjResponse<unknown>>(`/torrents/${torrentId}/cancel`)
-      return torrentDtoSchema.parse(unwrap(response.data))
-    },
+    mutationFn: cancelTorrent,
     // Un 404/409 suele significar que la lista estaba desactualizada: se refresca también al fallar
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: torrentKeys.list() })
@@ -103,10 +111,7 @@ export function useCancelTorrent() {
 export function useDeleteTorrent() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (torrentId: number): Promise<TorrentDto> => {
-      const response = await api.delete<ApiObjResponse<unknown>>(`/torrents/${torrentId}`)
-      return torrentDtoSchema.parse(unwrap(response.data))
-    },
+    mutationFn: deleteTorrent,
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: torrentKeys.list() })
     },
@@ -114,8 +119,46 @@ export function useDeleteTorrent() {
   })
 }
 
+export type TorrentBulkAction = 'cancel' | 'remove'
+
+const BULK_ACTIONS = {
+  cancel: {
+    run: cancelTorrent,
+    verb: 'cancelar',
+    done: (count: number) => (count === 1 ? '1 descarga cancelada' : `${count} descargas canceladas`),
+  },
+  remove: {
+    run: deleteTorrent,
+    verb: 'eliminar',
+    done: (count: number) => (count === 1 ? '1 torrent eliminado' : `${count} torrents eliminados`),
+  },
+}
+
 /**
- * Lista de torrents como los pinta la pantalla. Mientras alguno esté en cola o descargando
+ * Cancelar o eliminar varios a la vez. No hay endpoint por lote: una petición por torrent
+ * (`runBulk`) y UN solo toast con el resumen (§6.11); un fallo no impide intentar los demás.
+ */
+export function useBulkTorrentAction(action: TorrentBulkAction) {
+  const queryClient = useQueryClient()
+  const { run, verb, done } = BULK_ACTIONS[action]
+  return useMutation({
+    mutationFn: (torrents: Torrent[]) =>
+      runBulk(torrents, async (torrent) => {
+        await run(torrent.id)
+      }),
+    onSuccess: (result) => {
+      const outcome = describeBulkOutcome(result, { done, verb }, (error) => toApiError(error).message)
+      if (outcome.ok) toast.success(outcome.message)
+      else toast.error(outcome.message)
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: torrentKeys.list() })
+    },
+  })
+}
+
+/**
+ * Lista de torrents como los pinta la pantalla. Mientras alguno esté en curso
  * se vuelve a pedir cada `TORRENTS_POLL_MS` (§7.9) para ver el cambio de fase; sin torrents
  * en curso no se sondea (el refresco al volver a la ventana sigue activo).
  */

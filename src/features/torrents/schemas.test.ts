@@ -51,6 +51,7 @@ describe('torrentDtoSchema', () => {
     [3, 'downloaded'],
     [4, 'failed'],
     [5, 'cancelled'],
+    [6, 'moving'],
   ] as const)('fase %i es %s', (wire, expected) => {
     expect(torrentDtoSchema.parse({ ...WIRE, phase: wire }).phase).toBe(expected)
   })
@@ -63,7 +64,7 @@ describe('torrentDtoSchema', () => {
   })
 
   it('una fase que el front no conoce falla el parseo en vez de pintarse con un estado inventado', () => {
-    expect(() => torrentDtoSchema.parse({ ...WIRE, phase: 6 })).toThrow()
+    expect(() => torrentDtoSchema.parse({ ...WIRE, phase: 7 })).toThrow()
     expect(() => torrentDtoSchema.parse({ ...WIRE, type: 2 })).toThrow()
   })
 
@@ -82,6 +83,13 @@ describe('torrentDtoSchema', () => {
 })
 
 describe('torrentPageSchema', () => {
+  // Regresión: al añadir el backend la fase `Moving`, un solo torrent en ella hacía fallar la lista entera
+  it('una lista con un torrent moviéndose se lee entera', () => {
+    const items = [WIRE, { ...WIRE, id: 8, phase: 6 }]
+    const page = torrentPageSchema.parse({ items, totalCount: 2, page: 1, pageSize: 200, totalPages: 1 })
+    expect(page.items.map((item) => item.phase)).toEqual(['downloading', 'moving'])
+  })
+
   it('valida la página con paginación y la lista de torrents', () => {
     const page = torrentPageSchema.parse({ items: [WIRE], totalCount: 1, page: 1, pageSize: 200, totalPages: 1 })
     expect(page.items).toHaveLength(1)

@@ -7,11 +7,12 @@ import type { Torrent, TorrentCategory, TorrentStatus } from './types'
 /**
  * Fase del backend -> estado que se pinta. `Failed` es `error` (el nombre que ya usa toda la
  * pantalla); `Downloaded` NO es `completed`: `completed` es «siembra finalizada» (maqueta) y
- * el backend no siembra, solo dice que la descarga terminó y está pendiente de organizar.
+ * el backend no siembra, solo dice que la descarga terminó y los archivos ya están en su destino.
  */
 export const STATUS_BY_PHASE: Record<TorrentPhase, TorrentStatus> = {
   queued: 'queued',
   downloading: 'downloading',
+  moving: 'moving',
   downloaded: 'downloaded',
   failed: 'error',
   cancelled: 'cancelled',
