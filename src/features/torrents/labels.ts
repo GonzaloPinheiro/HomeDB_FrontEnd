@@ -1,5 +1,5 @@
 import type { TorrentGrouping, TorrentSort } from './listView'
-import type { FileAction } from './organize'
+import type { FileAction, Language, Version } from './organize'
 import type { TorrentStatus } from './types'
 
 // Textos de la feature en un único sitio (CLAUDE.md §6.19), para que ningún
@@ -30,4 +30,16 @@ export const FILE_ACTION_LABELS: Record<FileAction, string> = {
   organize: 'Organizar',
   keep: 'Dejar',
   delete: 'Borrar',
+}
+
+export const LANGUAGE_LABELS: Record<Language, string> = {
+  es: 'Español',
+  en: 'Inglés',
+}
+
+export const VERSION_LABELS: Record<Version, string> = {
+  none: 'Sin versión',
+  '720p': '720p',
+  '1080p': '1080p',
+  '2160p': '2160p (4K)',
 }

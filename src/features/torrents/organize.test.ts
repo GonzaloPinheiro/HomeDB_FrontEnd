@@ -6,6 +6,7 @@ import {
   getDefaultValues,
   organizeFormSchema,
   suggestLanguage,
+  suggestTitle,
   toOrganizeRequest,
   wouldDuplicateSeries,
   type FileDraft,
@@ -41,7 +42,7 @@ const values = (overrides: Partial<OrganizeFormValues>): OrganizeFormValues => (
   title: 'Alien',
   year: '1979',
   tmdbId: '',
-  versionLabel: '',
+  version: 'none',
   files: [draft({})],
   ...overrides,
 })
@@ -72,12 +73,31 @@ describe('getDefaultValues', () => {
 describe('suggestLanguage', () => {
   it.each([
     ['Subs/Dark.S01E01.es.srt', 'es'],
-    ['Dark.ENG.srt', 'eng'],
+    ['Dark.ENG.srt', 'en'],
+    ['Dark.spa.srt', 'es'],
+    // No está entre las opciones: se pide
+    ['Dark.fr.srt', ''],
     ['Dark.srt', ''],
     ['Dark.S01E01.srt', ''],
     ['srt', ''],
   ])('%s -> «%s»', (path, expected) => {
     expect(suggestLanguage(path)).toBe(expected)
+  })
+})
+
+describe('suggestTitle', () => {
+  it('usa el nombre del vídeo más grande, sin carpetas y hasta el primer punto', () => {
+    const files = [
+      file({ path: 'Extra.mkv', sizeBytes: 5 }),
+      file({ path: 'Alien v1.0/Alien (1979).1080p.mkv', sizeBytes: 10 }),
+      file({ path: 'Subtitulos.zip', kind: 'other', sizeBytes: 99 }),
+    ]
+    expect(suggestTitle(files)).toBe('Alien (1979)')
+    expect(getDefaultValues(files).title).toBe('Alien (1979)')
+  })
+
+  it('sin vídeos queda vacío', () => {
+    expect(suggestTitle([file({ path: 'a.srt', kind: 'subtitle' })])).toBe('')
   })
 })
 
@@ -109,12 +129,10 @@ describe('organizeFormSchema', () => {
     expect(series({ season: '1', episode: '2', episodeEnd: '3' })).toEqual([])
   })
 
-  it('un subtítulo pide idioma de 2 o 3 letras', () => {
-    const subtitle = (language: string) => errorsOf(values({ files: [draft({ path: 'a.srt', kind: 'subtitle', language })] }))
+  it('un subtítulo pide el idioma', () => {
+    const subtitle = (language: FileDraft['language']) => errorsOf(values({ files: [draft({ path: 'a.srt', kind: 'subtitle', language })] }))
     expect(subtitle('')).toEqual(['files.0.language'])
-    expect(subtitle('español')).toEqual(['files.0.language'])
     expect(subtitle('es')).toEqual([])
-    expect(subtitle('spa')).toEqual([])
   })
 
   it('dos archivos con el mismo nombre final: marca el segundo', () => {
@@ -153,7 +171,7 @@ describe('toOrganizeRequest', () => {
         title: 'Dark',
         year: '2017',
         tmdbId: '70523',
-        versionLabel: 'de una película anterior',
+        version: '720p',
         files: [
           draft({ path: 'e01.mkv', season: '1', episode: '01' }),
           draft({ path: 'Subs/e01.srt', kind: 'subtitle', season: '1', episode: '1', language: 'es', sdh: true }),
@@ -177,8 +195,9 @@ describe('toOrganizeRequest', () => {
   })
 
   it('película: sin temporada ni capítulo aunque estuvieran sugeridos', () => {
-    const request = toOrganizeRequest(values({ versionLabel: '1080p', files: [draft({ season: '1', episode: '2' })] }))
+    const request = toOrganizeRequest(values({ version: '1080p', files: [draft({ season: '1', episode: '2' })] }))
     expect(request).toMatchObject({ type: 1, tmdbId: null, versionLabel: '1080p' })
+    expect(toOrganizeRequest(values({})).versionLabel).toBeNull()
     expect(request.files[0]).toMatchObject({ season: null, episode: null })
   })
 })

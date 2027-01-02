@@ -3,12 +3,12 @@ import { Controller, useFormContext, useWatch } from 'react-hook-form'
 
 import { InlineMessage } from '@/shared/components/InlineMessage'
 import { Input } from '@/shared/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select'
 import { formatBytes } from '@/shared/lib/formatBytes'
 
-import { FILE_ACTION_LABELS } from '../labels'
-import type { FileAction, OrganizeFormValues } from '../organize'
+import { FILE_ACTION_LABELS, LANGUAGE_LABELS } from '../labels'
+import { LANGUAGES, type FileAction, type OrganizeFormValues } from '../organize'
 import type { MediaFileKind, TorrentFile } from '../schemas'
+import { OptionSelect } from './OptionSelect'
 
 const KIND_ICONS: Record<MediaFileKind, LucideIcon> = {
   video: Film,
@@ -17,13 +17,12 @@ const KIND_ICONS: Record<MediaFileKind, LucideIcon> = {
   other: FileIcon,
 }
 
-type TextField = 'season' | 'episode' | 'episodeEnd' | 'language'
+type NumberField = 'season' | 'episode' | 'episodeEnd'
 
-const FIELD_LABELS: Record<TextField, string> = {
+const FIELD_LABELS: Record<NumberField, string> = {
   season: 'Temporada',
   episode: 'Capítulo',
   episodeEnd: 'Hasta',
-  language: 'Idioma',
 }
 
 /** Los campos en los que `organizeFormSchema` puede marcar un problema. */
@@ -43,10 +42,8 @@ export function TorrentFileRow({ file, index }: { file: TorrentFile; index: numb
   // Lo que no es vídeo ni subtítulo no se puede organizar (§5.4)
   const actions: FileAction[] = file.kind === 'other' ? ['keep', 'delete'] : ['organize', 'keep', 'delete']
   const organizing = action === 'organize'
-  const fields: TextField[] = [
-    ...(type === 'series' ? (['season', 'episode', 'episodeEnd'] as const) : []),
-    ...(file.kind === 'subtitle' ? (['language'] as const) : []),
-  ]
+  const isSubtitle = file.kind === 'subtitle'
+  const numberFields: NumberField[] = type === 'series' ? ['season', 'episode', 'episodeEnd'] : []
 
   return (
     <li className="flex flex-col gap-2 py-3">
@@ -62,49 +59,63 @@ export function TorrentFileRow({ file, index }: { file: TorrentFile; index: numb
           control={control}
           name={`files.${index}.action`}
           render={({ field }) => (
-            <Select value={field.value} onValueChange={field.onChange}>
-              <SelectTrigger ref={field.ref} className="h-8 w-[7rem] shrink-0" aria-label={`Qué hacer con ${file.path}`}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {actions.map((option) => (
-                  <SelectItem key={option} value={option}>
-                    {FILE_ACTION_LABELS[option]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <OptionSelect
+              {...field}
+              options={actions}
+              labels={FILE_ACTION_LABELS}
+              className="h-8 w-[7rem] shrink-0"
+              aria-label={`Qué hacer con ${file.path}`}
+            />
           )}
         />
       </div>
 
-      {organizing && fields.length > 0 && (
+      {organizing && (isSubtitle || numberFields.length > 0) && (
         <div className="flex flex-wrap items-end gap-2 pl-7">
-          {fields.map((name) => (
+          {numberFields.map((name) => (
             <label key={name} className="flex w-[4.5rem] flex-col gap-1 text-[11px] text-text-muted">
               {FIELD_LABELS[name]}
               <Input
-                inputMode={name === 'language' ? 'text' : 'numeric'}
+                inputMode="numeric"
                 autoComplete="off"
-                maxLength={name === 'language' ? 3 : 4}
-                placeholder={name === 'language' ? 'es' : undefined}
+                maxLength={4}
                 aria-invalid={errors?.[name] !== undefined}
                 className="h-8 px-2 text-text-primary"
                 {...register(`files.${index}.${name}`)}
               />
             </label>
           ))}
-          {file.kind === 'subtitle' && (
-            <div className="flex h-8 items-center gap-3 text-xs text-text-secondary">
-              <label className="flex items-center gap-1.5">
-                <input type="checkbox" className="h-4 w-4 accent-accent" {...register(`files.${index}.forced`)} />
-                Forzado
-              </label>
-              <label className="flex items-center gap-1.5" title="Para personas sordas o con dificultad para oír">
-                <input type="checkbox" className="h-4 w-4 accent-accent" {...register(`files.${index}.sdh`)} />
-                SDH
-              </label>
-            </div>
+          {isSubtitle && (
+            <>
+              <div className="flex w-[7rem] flex-col gap-1 text-[11px] text-text-muted">
+                <span aria-hidden>Idioma</span>
+                <Controller
+                  control={control}
+                  name={`files.${index}.language`}
+                  render={({ field }) => (
+                    <OptionSelect
+                      {...field}
+                      options={LANGUAGES}
+                      labels={LANGUAGE_LABELS}
+                      placeholder="Elegir"
+                      className="h-8 text-text-primary"
+                      aria-label={`Idioma de ${file.path}`}
+                      aria-invalid={errors?.language !== undefined}
+                    />
+                  )}
+                />
+              </div>
+              <div className="flex h-8 items-center gap-3 text-xs text-text-secondary">
+                <label className="flex items-center gap-1.5">
+                  <input type="checkbox" className="h-4 w-4 accent-accent" {...register(`files.${index}.forced`)} />
+                  Forzado
+                </label>
+                <label className="flex items-center gap-1.5" title="Para personas sordas o con dificultad para oír">
+                  <input type="checkbox" className="h-4 w-4 accent-accent" {...register(`files.${index}.sdh`)} />
+                  SDH
+                </label>
+              </div>
+            </>
           )}
         </div>
       )}

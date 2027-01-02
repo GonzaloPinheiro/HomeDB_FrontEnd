@@ -67,7 +67,7 @@ export const torrentDtoSchema = z.object({
   /** Bytes por segundo, instantáneo (no una media). */
   downloadSpeedBytes: z.number().nullable().default(null),
   // Mismo `default(null)` y mismo motivo: un backend sin el commit que lo añade no lo envía
-  /** Carpeta donde se organizó («series/Dark (2017)»), relativa a la ubicación. Si fueron varias, la última. */
+  /** Carpeta donde se organizó («shows/Dark (2017)»), relativa a la ubicación. Si fueron varias, la última. */
   organizedPath: z.string().nullable().default(null),
 })
 export type TorrentDto = z.infer<typeof torrentDtoSchema>
