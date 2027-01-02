@@ -7,7 +7,9 @@ import { Input } from '@/shared/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select'
 
 import { useSeries } from '../api'
-import { findSeries, wouldDuplicateSeries, type OrganizeFormValues } from '../organize'
+import { VERSION_LABELS } from '../labels'
+import { findSeries, VERSIONS, wouldDuplicateSeries, type OrganizeFormValues } from '../organize'
+import { OptionSelect } from './OptionSelect'
 
 const NEW_SERIES = 'new'
 
@@ -57,13 +59,12 @@ function SeriesPicker() {
 }
 
 type TextFieldProps = {
-  name: 'title' | 'year' | 'tmdbId' | 'versionLabel'
+  name: 'title' | 'year' | 'tmdbId'
   label: string
-  placeholder?: string
   numeric?: boolean
 }
 
-function TextField({ name, label, placeholder, numeric = false }: TextFieldProps) {
+function TextField({ name, label, numeric = false }: TextFieldProps) {
   const { control } = useFormContext<OrganizeFormValues>()
   return (
     <FormField
@@ -73,7 +74,7 @@ function TextField({ name, label, placeholder, numeric = false }: TextFieldProps
         <FormItem className="min-w-0 flex-1 space-y-1">
           <FormLabel className="text-xs text-text-secondary">{label}</FormLabel>
           <FormControl>
-            <Input autoComplete="off" inputMode={numeric ? 'numeric' : 'text'} placeholder={placeholder} {...field} />
+            <Input autoComplete="off" inputMode={numeric ? 'numeric' : 'text'} {...field} />
           </FormControl>
           {/* Con su fondo: el texto crítico suelto no contrasta en oscuro (§6.21) */}
           <FormMessage className="w-fit rounded-md bg-critical-bg px-2 py-1 text-critical-text" />
@@ -109,7 +110,20 @@ export function MediaFields() {
         <TextField name="year" label="Año" numeric />
         <TextField name="tmdbId" label="Id de TMDb (opcional)" numeric />
       </div>
-      {type === 'movie' && <TextField name="versionLabel" label="Versión (opcional)" placeholder="1080p" />}
+      {type === 'movie' && (
+        <FormField
+          control={control}
+          name="version"
+          render={({ field }) => (
+            <FormItem className="space-y-1">
+              <FormLabel className="text-xs text-text-secondary">Versión (opcional)</FormLabel>
+              <FormControl>
+                <OptionSelect {...field} options={VERSIONS} labels={VERSION_LABELS} />
+              </FormControl>
+            </FormItem>
+          )}
+        />
+      )}
     </div>
   )
 }

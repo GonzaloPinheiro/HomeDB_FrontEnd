@@ -10,6 +10,12 @@ import type { Series, TorrentFile } from './schemas'
 export type FileAction = 'organize' | 'keep' | 'delete'
 export type MediaType = 'movie' | 'series'
 
+// Decisión del usuario: listas cortas en vez de texto libre. El backend admite más (§5.4)
+export const LANGUAGES = ['es', 'en'] as const
+export type Language = (typeof LANGUAGES)[number]
+export const VERSIONS = ['none', '720p', '1080p', '2160p'] as const
+export type Version = (typeof VERSIONS)[number]
+
 // Los números son texto en el formulario: un campo vacío no es un 0
 const fileDraftSchema = z.object({
   path: z.string(),
@@ -19,7 +25,8 @@ const fileDraftSchema = z.object({
   episode: z.string().trim(),
   /** Último capítulo de un archivo doble; vacío = solo `episode`. */
   episodeEnd: z.string().trim(),
-  language: z.string().trim(),
+  /** Vacío = sin elegir todavía. */
+  language: z.enum(['', ...LANGUAGES]),
   forced: z.boolean(),
   sdh: z.boolean(),
 })
@@ -40,9 +47,7 @@ function findFileProblem(type: MediaType, file: FileDraft): { field: keyof FileD
       return { field: 'episodeEnd', message: 'El último capítulo debe ser mayor que el primero' }
     }
   }
-  if (file.kind === 'subtitle' && !/^[a-z]{2,3}$/i.test(file.language)) {
-    return { field: 'language', message: 'Indica el idioma con 2 o 3 letras (es, en…)' }
-  }
+  if (file.kind === 'subtitle' && file.language === '') return { field: 'language', message: 'Elige el idioma' }
   return null
 }
 
@@ -50,7 +55,7 @@ function findFileProblem(type: MediaType, file: FileDraft): { field: keyof FileD
 function targetKey(type: MediaType, file: FileDraft): string {
   const extension = file.path.slice(file.path.lastIndexOf('.')).toLowerCase()
   const episode = type === 'series' ? [Number(file.season), Number(file.episode), Number(file.episodeEnd)] : []
-  const subtitle = file.kind === 'subtitle' ? [file.language.toLowerCase(), file.forced, file.sdh] : []
+  const subtitle = file.kind === 'subtitle' ? [file.language, file.forced, file.sdh] : []
   return [...episode, ...subtitle, extension].join('|')
 }
 
@@ -60,8 +65,8 @@ export const organizeFormSchema = z
     title: z.string().trim(),
     year: z.string().trim(),
     tmdbId: z.string().trim(),
-    /** Solo películas: distingue dos versiones de la misma («1080p»). */
-    versionLabel: z.string().trim(),
+    /** Solo películas: distingue dos versiones de la misma. */
+    version: z.enum(VERSIONS),
     files: z.array(fileDraftSchema),
   })
   .superRefine((values, context) => {
@@ -90,22 +95,33 @@ export const organizeFormSchema = z
   })
 export type OrganizeFormValues = z.infer<typeof organizeFormSchema>
 
-const KNOWN_LANGUAGES = new Set(['es', 'spa', 'en', 'eng', 'fr', 'fre', 'de', 'ger', 'it', 'ita', 'pt', 'por', 'ca', 'cat', 'gl', 'eu'])
+const LANGUAGE_BY_TAG = new Map<string, Language>([
+  ['es', 'es'],
+  ['spa', 'es'],
+  ['en', 'en'],
+  ['eng', 'en'],
+])
 
 /** «Dark.S01E01.es.srt» -> «es». Vacío si el nombre no lo dice: mejor pedirlo que suponerlo. */
-export function suggestLanguage(path: string): string {
-  const candidate = path.toLowerCase().split('.').at(-2) ?? ''
-  return KNOWN_LANGUAGES.has(candidate) ? candidate : ''
+export function suggestLanguage(path: string): Language | '' {
+  return LANGUAGE_BY_TAG.get(path.toLowerCase().split('.').at(-2) ?? '') ?? ''
+}
+
+/** «Dark.S01E01.mkv» -> «Dark»: el nombre del vídeo más grande hasta su primer punto. Vacío si no hay vídeos. */
+export function suggestTitle(files: readonly TorrentFile[]): string {
+  const [main] = files.filter((file) => file.kind === 'video').sort((a, b) => b.sizeBytes - a.sizeBytes)
+  const fileName = main?.path.split('/').at(-1) ?? ''
+  return fileName.split('.')[0].trim()
 }
 
 /** Vídeos y subtítulos se organizan; muestras, tráileres y lo demás se dejan. Nunca se propone borrar. */
 export function getDefaultValues(files: readonly TorrentFile[]): OrganizeFormValues {
   return {
     type: files.some((file) => file.season !== null) ? 'series' : 'movie',
-    title: '',
+    title: suggestTitle(files),
     year: '',
     tmdbId: '',
-    versionLabel: '',
+    version: 'none',
     files: files.map((file) => ({
       path: file.path,
       kind: file.kind,
@@ -150,7 +166,7 @@ export function toOrganizeRequest(values: OrganizeFormValues): OrganizeRequest {
     title: values.title,
     year: Number(values.year),
     tmdbId: toNumber(values.tmdbId),
-    versionLabel: isSeries || values.versionLabel === '' ? null : values.versionLabel,
+    versionLabel: isSeries || values.version === 'none' ? null : values.version,
     files: values.files
       .filter((file) => file.action === 'organize')
       .map((file) => {
