@@ -11,7 +11,7 @@ import { useTorrentFiles } from '../api'
 import { FILES_PANEL_ID } from '../layout'
 import { isActiveStatus, isFinishedStatus } from '../presentation'
 import type { Torrent } from '../types'
-import { TorrentFileRow } from './TorrentFileRow'
+import { OrganizeForm } from './OrganizeForm'
 
 type TorrentFilesPanelProps = {
   torrent: Torrent
@@ -89,17 +89,17 @@ function PanelContent({ torrent }: { torrent: Torrent }) {
     )
   }
   return (
-    <ul className="flex min-h-0 flex-1 flex-col divide-y divide-border-light px-4 pb-4 lg:overflow-y-auto">
-      {files.data.map((file) => (
-        <TorrentFileRow key={file.path} file={file} />
-      ))}
-    </ul>
+    <OrganizeForm
+      key={files.data.map((file) => file.path).join('\n')}
+      torrentId={torrent.id}
+      files={files.data}
+    />
   )
 }
 
 // CLAUDE.md §6.19: panel de archivos del torrent abierto. En escritorio va junto a la lista
 // (420px, fijo mientras se hace scroll); por debajo de `lg` ocupa el sitio de la lista y el botón
-// de cabecera es «volver».
+// de cabecera es «volver». Organizar se hace aquí mismo (`OrganizeForm`), no en un modal.
 export function TorrentFilesPanel({ torrent, onClose, moveFocusOnOpen }: TorrentFilesPanelProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
 
@@ -153,7 +153,8 @@ export function TorrentFilesPanel({ torrent, onClose, moveFocusOnOpen }: Torrent
           </Button>
         </div>
 
-        <PanelContent torrent={torrent} />
+        {/* `key`: lo escrito para un torrent nunca pasa a otro */}
+        <PanelContent key={torrent.id} torrent={torrent} />
       </FloatCard>
     </aside>
   )

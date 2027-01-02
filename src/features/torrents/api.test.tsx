@@ -17,10 +17,14 @@ import {
   useBulkTorrentAction,
   useCancelTorrent,
   useDeleteTorrent,
+  useOrganizeTorrent,
+  usePreviewOrganize,
+  useSeries,
   useTorrentFiles,
   useTorrents,
 } from './api'
 import { toTorrent } from './mapping'
+import type { OrganizeRequest } from './organize'
 import { torrentDtoSchema } from './schemas'
 
 afterEach(() => {
@@ -231,6 +235,64 @@ describe('useTorrentFiles', () => {
     const { wrapper } = createWrapper()
     renderHook(() => useTorrentFiles(3, false), { wrapper })
     expect(get).not.toHaveBeenCalled()
+  })
+})
+
+describe('organizar', () => {
+  const REQUEST: OrganizeRequest = {
+    type: 1,
+    title: 'Alien',
+    year: 1979,
+    tmdbId: null,
+    versionLabel: null,
+    files: [{ path: 'a.mkv', season: null, episode: null, episodeEnd: null, language: null, forced: false, sdh: false }],
+    delete: ['info.nfo'],
+  }
+
+  it('la vista previa manda el cuerpo tal cual y devuelve los destinos', async () => {
+    const moves = [{ from: 'a.mkv', to: 'peliculas/Alien (1979)/Alien (1979).mkv', exists: true }]
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: envelope(moves) })
+    const { wrapper } = createWrapper()
+    const { result } = renderHook(() => usePreviewOrganize(), { wrapper })
+
+    expect(await act(() => result.current.mutateAsync({ torrentId: 7, request: REQUEST }))).toEqual(moves)
+    expect(post).toHaveBeenCalledWith('/torrents/7/organize/preview', REQUEST)
+  })
+
+  it('organizar avisa con el resumen y refresca lista, archivos y series', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: envelope({ phase: 7, remainingFiles: [] }) })
+    const success = vi.spyOn(toast, 'success')
+    const { queryClient, wrapper } = createWrapper()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const { result } = renderHook(() => useOrganizeTorrent(), { wrapper })
+
+    await act(() => result.current.mutateAsync({ torrentId: 7, request: REQUEST }))
+
+    expect(post).toHaveBeenCalledWith('/torrents/7/organize', REQUEST)
+    expect(success).toHaveBeenCalledExactlyOnceWith('1 archivo organizado y 1 borrado')
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: torrentKeys.all })
+  })
+
+  it('al fallar también refresca: puede haber movido los archivos y fallado al borrar (§5.4)', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue({ data: failure(ApiErrorCodes.InternalError) })
+    const { queryClient, wrapper } = createWrapper()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const { result } = renderHook(() => useOrganizeTorrent(), { wrapper })
+
+    await act(() => result.current.mutateAsync({ torrentId: 7, request: REQUEST }).catch(() => undefined))
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: torrentKeys.all })
+  })
+
+  it('las series solo se piden si hacen falta', async () => {
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: envelope([{ title: 'Dark', year: 2017, tmdbId: null }]) })
+    const { wrapper } = createWrapper()
+    const { result, rerender } = renderHook(({ enabled }) => useSeries(enabled), { wrapper, initialProps: { enabled: false } })
+    expect(get).not.toHaveBeenCalled()
+
+    rerender({ enabled: true })
+    await waitFor(() => expect(result.current.data).toEqual([{ title: 'Dark', year: 2017, tmdbId: null }]))
+    expect(get).toHaveBeenCalledWith('/media/series')
   })
 })
 

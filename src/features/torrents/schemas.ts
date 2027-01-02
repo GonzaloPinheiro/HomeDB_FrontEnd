@@ -110,6 +110,24 @@ export const torrentFileSchema = z.object({
 })
 export type TorrentFile = z.infer<typeof torrentFileSchema>
 
+// `GET /media/series`: las que ya tienen carpeta en la ubicación de medios
+export const seriesSchema = z.object({
+  title: z.string(),
+  year: z.number(),
+  tmdbId: z.number().nullable(),
+})
+export type Series = z.infer<typeof seriesSchema>
+
+// `POST /torrents/{id}/organize/preview`
+export const organizeMoveSchema = z.object({
+  from: z.string(),
+  /** Relativa a la ubicación de medios. */
+  to: z.string(),
+  /** El destino ya está ocupado: así no se podría organizar (1036). */
+  exists: z.boolean(),
+})
+export type OrganizeMove = z.infer<typeof organizeMoveSchema>
+
 // ---- Formulario «Añadir torrent» ----------------------------------------
 
 /** Tope del backend (`MagnetLinkParser.MaxLength`): más largo da 1030. */
