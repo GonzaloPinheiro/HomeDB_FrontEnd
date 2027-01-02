@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Ban, Check, CircleDashed, Ellipsis, FolderInput, Pause, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowUp, Ban, Check, CircleDashed, Ellipsis, FolderInput, ListTodo, Pause, TriangleAlert, type LucideIcon } from 'lucide-react'
 
 import { cn } from '@/shared/lib/utils'
 
@@ -14,8 +14,9 @@ const STATUS_STYLE: Record<TorrentStatus, { icon: LucideIcon; className: string 
   moving: { icon: FolderInput, className: 'bg-accent-tint-bg text-accent-tint-text' },
   // Neutro: `bg-surface` + borde y no `bg-surface-alt`, que en oscuro vale lo mismo que la tarjeta (§6.1) y desaparece
   queued: { icon: Ellipsis, className: 'border border-border-light bg-surface text-text-secondary' },
-  // Descarga terminada (§5.4): a salvo en disco, en verde como `completed`
-  downloaded: { icon: Check, className: 'bg-positive-bg text-positive-text' },
+  // Descarga terminada, pero falta que el usuario la organice: en acento, como lo que aún tiene trabajo
+  downloaded: { icon: ListTodo, className: 'bg-accent-tint-bg text-accent-tint-text' },
+  organized: { icon: Check, className: 'bg-positive-bg text-positive-text' },
   cancelled: { icon: Ban, className: 'border border-border-light bg-surface text-text-secondary' },
   paused: { icon: Pause, className: 'border border-border-light bg-surface text-text-secondary' },
   seeding: { icon: ArrowUp, className: 'bg-positive-bg text-positive-text' },

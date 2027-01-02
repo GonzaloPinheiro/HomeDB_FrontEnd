@@ -19,6 +19,7 @@ function torrent(overrides: Partial<Torrent>): Torrent {
     ratio: null,
     ratioTarget: null,
     errorMessage: null,
+    organizedPath: null,
     pendingImport: null,
     addedAt: '2026-12-10T10:00:00Z',
     ...overrides,

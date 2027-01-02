@@ -12,13 +12,14 @@ export const TORRENT_CATEGORIES = ['media', 'movies', 'series', 'music', 'books'
 export type TorrentCategory = (typeof TORRENT_CATEGORIES)[number]
 
 // Estados con origen real (`TorrentPhase` del backend, §5.4): `queued`, `downloading`, `moving`,
-// `downloaded`, `error` (fase Failed) y `cancelled`. El resto (`paused`, `seeding`, `completed`, `contentDeleted`)
+// `downloaded`, `organized`, `error` (fase Failed) y `cancelled`. El resto (`paused`, `seeding`, `completed`, `contentDeleted`)
 // son maqueta: el backend no tiene pausa, siembra ni borrado de contenido, y nada los produce.
 export const TORRENT_STATUSES = [
   'downloading',
   'moving',
   'queued',
   'downloaded',
+  'organized',
   'cancelled',
   'paused',
   'seeding',
@@ -63,6 +64,8 @@ export type Torrent = {
   ratioTarget: number | null
   /** Solo en error: la causa, tal cual para mostrarla. */
   errorMessage: string | null
+  /** Carpeta donde se organizó, relativa a la ubicación de medios; `null` si aún no se ha organizado nada. */
+  organizedPath: string | null
   /** `null` = no se importa a la biblioteca (p. ej. Software, o ya importado). */
   pendingImport: TorrentImportPlan | null
   /** ISO. */

@@ -104,7 +104,7 @@ describe('rate limit (429)', () => {
   })
 })
 
-describe('torrents (1030-1033, CLAUDE.md §5.1)', () => {
+describe('torrents (1030-1036, CLAUDE.md §5.1)', () => {
   function torrentError(status: number, errorCode: number) {
     const axiosError = new AxiosError(`status ${status}`)
     axiosError.response = {
@@ -120,11 +120,14 @@ describe('torrents (1030-1033, CLAUDE.md §5.1)', () => {
       [409, ApiErrorCodes.TorrentAlreadyExists],
       [404, ApiErrorCodes.TorrentNotFound],
       [409, ApiErrorCodes.TorrentInvalidPhase],
+      [400, ApiErrorCodes.InvalidOrganizeRequest],
+      [404, ApiErrorCodes.MediaItemNotFound],
+      [409, ApiErrorCodes.MediaDestinationExists],
     ]
     const messages = cases.map(([status, code]) => toApiError(torrentError(status, code)).message)
     for (const message of messages) expect(message).not.toMatch(/infohash|torrent with/i)
-    // Cuatro códigos, cuatro textos distintos: ninguno cae en el genérico
-    expect(new Set(messages).size).toBe(4)
+    // Un texto distinto por código: ninguno cae en el genérico
+    expect(new Set(messages).size).toBe(cases.length)
     expect(messages).not.toContain(getErrorMessage(null))
   })
 
@@ -134,7 +137,10 @@ describe('torrents (1030-1033, CLAUDE.md §5.1)', () => {
       ApiErrorCodes.TorrentAlreadyExists,
       ApiErrorCodes.TorrentNotFound,
       ApiErrorCodes.TorrentInvalidPhase,
-    ]).toEqual([1030, 1031, 1032, 1033])
+      ApiErrorCodes.InvalidOrganizeRequest,
+      ApiErrorCodes.MediaItemNotFound,
+      ApiErrorCodes.MediaDestinationExists,
+    ]).toEqual([1030, 1031, 1032, 1033, 1034, 1035, 1036])
   })
 })
 

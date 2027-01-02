@@ -23,6 +23,7 @@ export const STATUS_GROUP_ORDER: readonly TorrentStatus[] = [
   'paused',
   'seeding',
   'downloaded',
+  'organized',
   'completed',
   'cancelled',
   'contentDeleted',

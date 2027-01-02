@@ -17,6 +17,7 @@ const DTO: TorrentDto = {
   progress: null,
   sizeBytes: null,
   downloadSpeedBytes: null,
+  organizedPath: null,
 }
 
 // Lectura en vivo de un torrent descargando: 40 % de 1 000 MB a 2 MB/s
@@ -34,6 +35,7 @@ describe('toTorrent', () => {
     ['downloading', 'downloading'],
     ['moving', 'moving'],
     ['downloaded', 'downloaded'],
+    ['organized', 'organized'],
     ['failed', 'error'],
     ['cancelled', 'cancelled'],
   ] as Array<[TorrentPhase, string]>)('la fase %s se pinta como %s', (phase, status) => {
@@ -89,7 +91,7 @@ describe('toTorrent', () => {
   })
 
   it('cada fase del backend tiene estado (el Record lo obliga en compilación)', () => {
-    expect(Object.keys(STATUS_BY_PHASE).sort()).toEqual(['cancelled', 'downloaded', 'downloading', 'failed', 'moving', 'queued'])
+    expect(Object.keys(STATUS_BY_PHASE).sort()).toEqual(['cancelled', 'downloaded', 'downloading', 'failed', 'moving', 'organized', 'queued'])
   })
 })
 

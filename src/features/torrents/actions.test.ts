@@ -8,6 +8,12 @@ import { TORRENT_STATUSES } from './types'
 describe('getTorrentActions', () => {
   it.each(TORRENT_STATUSES)('%s: tiene acción principal y la primaria no se repite en el menú', (status) => {
     const { primary, menu, destructive } = getTorrentActions(status)
+    // Organizado solo se puede eliminar
+    if (status === 'organized') {
+      expect(primary).toBeNull()
+      expect(destructive.map((action) => action.id)).toEqual(['remove'])
+      return
+    }
     // Moviendo no hay nada que hacer: ni cancelar ni eliminar (409, §5.4)
     if (status === 'moving') {
       expect(primary).toBeNull()
@@ -66,8 +72,8 @@ describe('acciones reales y las fases del backend', () => {
     expect(ids.includes('remove')).toBe(!isActiveStatus(status))
   })
 
-  it('los seis estados reales son los que produce el backend', () => {
-    expect([...REAL_STATUSES].sort()).toEqual(['cancelled', 'downloaded', 'downloading', 'error', 'moving', 'queued'])
+  it('los siete estados reales son los que produce el backend', () => {
+    expect([...REAL_STATUSES].sort()).toEqual(['cancelled', 'downloaded', 'downloading', 'error', 'moving', 'organized', 'queued'])
   })
 
   it.each(TORRENT_STATUSES)('%s: canPerform coincide con lo que se pinta en la fila y el menú', (status) => {

@@ -28,6 +28,7 @@ const BASE: Torrent = {
   ratio: null,
   ratioTarget: null,
   errorMessage: null,
+  organizedPath: null,
   pendingImport: null,
   addedAt: '2026-10-30T10:00:00Z',
 }
@@ -204,6 +205,15 @@ describe('torrents reales (CLAUDE.md §5.4: progreso, tamaño y velocidad solo c
     expect(getProgressCaption(done)).toBe('Descarga terminada')
   })
 
+  it('descargado con algo ya organizado: avisa de que quedan vídeos', () => {
+    expect(getProgressCaption(torrent({ status: 'downloaded', organizedPath: 'series/Dark (2017)' }))).toBe('Quedan vídeos por organizar')
+  })
+
+  it('organizado: dice dónde quedó; sin carpeta es que se borró todo', () => {
+    expect(getProgressCaption(torrent({ status: 'organized', organizedPath: 'series/Dark (2017)' }))).toBe('En series/Dark (2017)')
+    expect(getProgressCaption(torrent({ status: 'organized' }))).toBe('Sin vídeos pendientes')
+  })
+
   it('cancelado: sin valor, neutro y «Descarga cancelada»', () => {
     const cancelled = torrent({ status: 'cancelled' })
     expect(getProgressView(cancelled)).toEqual({ value: null, label: '—', tone: 'neutral' })
@@ -217,7 +227,7 @@ describe('isActiveStatus / hasActiveTorrents', () => {
     expect(isActiveStatus('downloading')).toBe(true)
     // Moviendo cambia solo (a descargado): hay que seguir sondeando
     expect(isActiveStatus('moving')).toBe(true)
-    for (const status of ['downloaded', 'cancelled', 'error', 'paused', 'seeding', 'completed', 'contentDeleted'] as const) {
+    for (const status of ['downloaded', 'organized', 'cancelled', 'error', 'paused', 'seeding', 'completed', 'contentDeleted'] as const) {
       expect(isActiveStatus(status)).toBe(false)
     }
   })

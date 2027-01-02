@@ -58,6 +58,8 @@ describe('acciones de torrents', () => {
     ['ADD_TORRENT', 'Torrent añadido'],
     ['CANCEL_TORRENT', 'Torrent cancelado'],
     ['DELETE_TORRENT', 'Torrent eliminado'],
+    ['ORGANIZE_MEDIA', 'Torrent organizado'],
+    ['DELETE_TORRENT_FILES', 'Archivos de torrent borrados'],
   ])('%s: «%s», en su categoría y sin color', (action, label) => {
     expect(actionLabel(action)).toBe(label)
     expect(actionCategory(action)).toBe('torrents')

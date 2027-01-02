@@ -48,6 +48,7 @@ export function getProgressView(torrent: Torrent): ProgressView {
       return { value: progress?.value ?? null, label: progress?.label ?? '—', tone: 'critical' }
     case 'completed':
     case 'downloaded':
+    case 'organized':
       return { value: 100, label: '100 %', tone: 'positive' }
     case 'seeding': {
       // Sembrando, lo que importa es el ratio: la barra mide cuánto falta para el objetivo
@@ -99,9 +100,12 @@ export function getProgressCaption(torrent: Torrent): string {
     // CLAUDE.md §5.4: `Moving` = del disco de descargas al de medios; se queda así si ese disco no está
     case 'moving':
       return 'Moviendo a su destino'
-    // CLAUDE.md §5.4: `Downloaded` = archivos ya en su destino; el back no siembra
+    // CLAUDE.md §5.4: `Downloaded` = archivos en `media/torrents`, a falta de que el usuario los organice
     case 'downloaded':
-      return 'Descarga terminada'
+      return torrent.organizedPath === null ? 'Descarga terminada' : 'Quedan vídeos por organizar'
+    // Sin ruta: se borró todo lo descargado en vez de organizarlo
+    case 'organized':
+      return torrent.organizedPath === null ? 'Sin vídeos pendientes' : `En ${torrent.organizedPath}`
     case 'cancelled':
       return 'Descarga cancelada'
     case 'error':

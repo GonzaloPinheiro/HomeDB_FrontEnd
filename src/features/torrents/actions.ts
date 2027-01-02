@@ -118,6 +118,11 @@ const BY_STATUS: Record<TorrentStatus, StatusActionIds> = {
     secondary: ['verify'],
     destructive: ['deleteContent', 'remove'],
   },
+  organized: {
+    primary: null,
+    secondary: [],
+    destructive: ['remove'],
+  },
   cancelled: {
     primary: 'retry',
     secondary: [],

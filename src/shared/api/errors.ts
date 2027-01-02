@@ -54,6 +54,12 @@ export const ApiErrorCodes = {
   TorrentNotFound: 1032,
   /** HTTP 409: cancelar algo que no está en cola ni descargando, o borrar algo que aún está en curso (también moviéndose). */
   TorrentInvalidPhase: 1033,
+  /** HTTP 400: los datos para organizar no sirven (título, año, capítulo, idioma o dos archivos con el mismo destino). */
+  InvalidOrganizeRequest: 1034,
+  /** HTTP 404: los archivos del torrent ya no están, o alguno de los pedidos no es suyo. */
+  MediaItemNotFound: 1035,
+  /** HTTP 409: el destino está ocupado; no se ha movido ni borrado nada. */
+  MediaDestinationExists: 1036,
   InternalError: 9999,
 } as const
 
@@ -93,6 +99,9 @@ const ERROR_MESSAGES: Record<number, string> = {
   [ApiErrorCodes.TorrentAlreadyExists]: 'Ese torrent ya está añadido',
   [ApiErrorCodes.TorrentNotFound]: 'El torrent no existe o ya se eliminó',
   [ApiErrorCodes.TorrentInvalidPhase]: 'Esta acción no se puede hacer con el torrent en su estado actual',
+  [ApiErrorCodes.InvalidOrganizeRequest]: 'Los datos para organizar no son válidos — revisa el título, el año y los capítulos',
+  [ApiErrorCodes.MediaItemNotFound]: 'Los archivos del torrent ya no están donde se descargaron',
+  [ApiErrorCodes.MediaDestinationExists]: 'Ya existe un archivo con ese nombre en el destino — no se ha movido ni borrado nada',
   [ApiErrorCodes.InternalError]: 'Error inesperado del servidor',
 }
 

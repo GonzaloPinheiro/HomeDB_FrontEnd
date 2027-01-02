@@ -45,6 +45,11 @@ describe('torrentDtoSchema', () => {
     expect(torrentDtoSchema.parse(legacy)).toMatchObject({ progress: null, sizeBytes: null, downloadSpeedBytes: null })
   })
 
+  it('organizedPath: la carpeta donde se organizó, o null también si el backend aún no lo envía', () => {
+    expect(torrentDtoSchema.parse({ ...WIRE, organizedPath: 'series/Dark (2017)' }).organizedPath).toBe('series/Dark (2017)')
+    expect(torrentDtoSchema.parse(WIRE).organizedPath).toBeNull()
+  })
+
   it.each([
     [1, 'queued'],
     [2, 'downloading'],
@@ -52,6 +57,7 @@ describe('torrentDtoSchema', () => {
     [4, 'failed'],
     [5, 'cancelled'],
     [6, 'moving'],
+    [7, 'organized'],
   ] as const)('fase %i es %s', (wire, expected) => {
     expect(torrentDtoSchema.parse({ ...WIRE, phase: wire }).phase).toBe(expected)
   })
@@ -64,7 +70,7 @@ describe('torrentDtoSchema', () => {
   })
 
   it('una fase que el front no conoce falla el parseo en vez de pintarse con un estado inventado', () => {
-    expect(() => torrentDtoSchema.parse({ ...WIRE, phase: 7 })).toThrow()
+    expect(() => torrentDtoSchema.parse({ ...WIRE, phase: 99 })).toThrow()
     expect(() => torrentDtoSchema.parse({ ...WIRE, type: 2 })).toThrow()
   })
 

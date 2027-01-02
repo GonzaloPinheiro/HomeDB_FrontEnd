@@ -14,6 +14,7 @@ export const STATUS_BY_PHASE: Record<TorrentPhase, TorrentStatus> = {
   downloading: 'downloading',
   moving: 'moving',
   downloaded: 'downloaded',
+  organized: 'organized',
   failed: 'error',
   cancelled: 'cancelled',
 }
@@ -60,6 +61,7 @@ export function toTorrent(dto: TorrentDto): Torrent {
     ratioTarget: null,
     // Solo con la fase `failed`; el backend ya lo redacta en español (se muestra tal cual)
     errorMessage: dto.errorMessage,
+    organizedPath: dto.organizedPath,
     pendingImport: null,
     addedAt: dto.createdAt,
   }
